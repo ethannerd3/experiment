@@ -1,0 +1,5 @@
+The Cessna-152 repository applies the Creative Commons Attribution-NonCommercial
+4.0 International license to its cockpit model. The full license text is available
+at https://creativecommons.org/licenses/by-nc/4.0/legalcode .
+
+Source: https://github.com/zeta976/Cessna-152
