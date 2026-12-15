@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>Babylon Drive: Open World & Race Arena</title>
 <meta name="claude:search" content="A browser driving and flying game built with Babylon.js. Drive cars, trucks, buses, police, ambulances and fire engines, fly planes and helicopters, or sail a boat through a large generated city with a river, bridges, a highway ring road, gas stations, an airport, hospital helipads, AI traffic, day, sunset, night, rain and fog, and an arena race against AI racers." />
-<script src="assets/vendor/babylon.min.js"></script>
-<script src="assets/vendor/babylonjs.loaders.min.js"></script>
+<script src="vendor/babylon.min.js"></script>
+<script src="vendor/babylonjs.loaders.min.js"></script>
 <style>
 :root{color-scheme:dark;--bg:#07101f;--panel:rgba(15,23,42,.94);--line:rgba(148,163,184,.22);--text:#f8fafc;--muted:#9fb0c9;--accent:#38bdf8}
 *{box-sizing:border-box}
@@ -275,6 +275,12 @@ body.pilot #bar{bottom:6px;left:50%;right:auto;transform:translateX(-50%);width:
         <h3>Local model library</h3>
         <div class="opts four" id="modelChoices">
           <button class="on" data-model="saab">Saab 340</button>
+          <button data-model="a380">A380</button>
+          <button data-model="b773">777-300ER</button>
+          <button data-model="dc10">DC-10</button>
+          <button data-model="crj700">CRJ700</button>
+          <button data-model="atr42">ATR 42</button>
+          <button data-model="sr22">SR22</button>
           <button data-model="cockpit">Cockpit</button>
           <button data-model="heli">UH-60</button>
           <button data-model="car">SUV</button>
@@ -287,7 +293,7 @@ body.pilot #bar{bottom:6px;left:50%;right:auto;transform:translateX(-50%);width:
           </div>
         </div>
       </div>
-      <p class="dim small">All vehicle models and the Babylon.js runtime are bundled in this repository for offline play. Model licenses are listed in <code>assets/models/</code>.</p>
+      <p class="dim small">All vehicle models and the Babylon.js runtime are bundled in this repository for offline play. Model licenses are listed in <code>licenses/</code>.</p>
       <div id="objBox" style="display:none">
         <input type="text" id="objUrl" placeholder="https://example.com/vehicle.obj" />
         <input type="file" id="objFile" accept=".obj" />
@@ -685,37 +691,85 @@ body.pilot #bar{bottom:6px;left:50%;right:auto;transform:translateX(-50%);width:
   const game = { heliPaint:'0', livery:'0', mode: 'open', world: 'toronto', carChoice: 'car', carSource: null, flip: false, cam: 'chase', gate:'A2', flightMode: 'ground', running: false, paused: false };
   const OBJ_PRESETS = {
     realcar: {
-      url: 'assets/models/suv.obj',
+      url: 'assets/models/obj/suv.obj',
       targetLen: 4.4,
       cockpit: { forward: 0.9, height: 1.45, side: -0.35 },
       r: 1.8
     },
     objbus: {
-      url: 'assets/models/bus.obj',
+      url: 'assets/models/obj/bus.obj',
       targetLen: 9.5,
       rotationY: -Math.PI / 2,
       cockpit: { forward: 3.6, height: 2.5, side: -0.7 },
       r: 3
     },
     objtrain: {
-      url: 'assets/models/train.obj',
+      url: 'assets/models/obj/train.obj',
       targetLen: 9.5,
       cockpit: { forward: 3.4, height: 1.8, side: -0.45 },
       r: 2.8
     },
     plane: {
-      url: 'assets/models/saab340.obj',
+      url: 'assets/models/obj/saab340.obj',
       targetLen: 38.6,
       cockpit: { forward: 8.5, height: 3.1, side: -0.35 },
       r: 3.2,
       flight: true
     },
     heli: {
-      url: 'assets/models/uh60.obj',
+      url: 'assets/models/obj/uh60.obj',
       targetLen: 18,
       rotationY: Math.PI / 2,
       cockpit: { forward: 2.2, height: 2.45, side: -0.35 },
       r: 2.2,
+      flight: true
+    },
+    a380: {
+      type: 'gltf',
+      url: 'assets/models/glb/a380.glb',
+      targetLen: 73,
+      cockpit: { forward: 24, height: 7, side: -0.4 },
+      r: 7.5,
+      flight: true
+    },
+    b773: {
+      type: 'gltf',
+      url: 'assets/models/glb/b773.glb',
+      targetLen: 64,
+      cockpit: { forward: 21, height: 6, side: -0.4 },
+      r: 6.5,
+      flight: true
+    },
+    dc10: {
+      type: 'gltf',
+      url: 'assets/models/glb/dc10.glb',
+      targetLen: 55,
+      cockpit: { forward: 18, height: 5.5, side: -0.4 },
+      r: 5.8,
+      flight: true
+    },
+    crj700: {
+      type: 'gltf',
+      url: 'assets/models/glb/crj700.glb',
+      targetLen: 33,
+      cockpit: { forward: 11, height: 4, side: -0.4 },
+      r: 3.5,
+      flight: true
+    },
+    atr42: {
+      type: 'gltf',
+      url: 'assets/models/glb/atr42.glb',
+      targetLen: 23,
+      cockpit: { forward: 8, height: 3.5, side: -0.4 },
+      r: 3,
+      flight: true
+    },
+    sr22: {
+      type: 'gltf',
+      url: 'assets/models/glb/sr22.glb',
+      targetLen: 12,
+      cockpit: { forward: 4.3, height: 1.8, side: -0.4 },
+      r: 2,
       flight: true
     }
   };
@@ -732,6 +786,12 @@ body.pilot #bar{bottom:6px;left:50%;right:auto;transform:translateX(-50%);width:
     jet:       { label: 'Twinjet', speed: 1, r: 3.6, flight:true },
     plane:     { label: 'Saab 340', speed: 1.0, r: 3.2, flight: true },
     heli:      { label: 'Sikorsky UH-60M', speed: 1.0, r: 2.2, flight: true },
+    a380:      { label: 'Airbus A380', speed: 0.8, r: 7.5, flight: true },
+    b773:      { label: 'Boeing 777-300ER', speed: 0.85, r: 6.5, flight: true },
+    dc10:      { label: 'McDonnell Douglas DC-10', speed: 0.85, r: 5.8, flight: true },
+    crj700:    { label: 'Bombardier CRJ700', speed: 0.9, r: 3.5, flight: true },
+    atr42:     { label: 'ATR 42', speed: 0.9, r: 3, flight: true },
+    sr22:      { label: 'Cirrus SR22', speed: 1, r: 2, flight: true },
     boat:      { label: 'Boat', speed: 0.8, r: 2.2 },
     realcar:   { label: 'OBJ SUV', speed: 1.0, r: 1.8 },
     objbus:    { label: 'OBJ bus', speed: 0.6, r: 3 },
@@ -778,7 +838,10 @@ body.pilot #bar{bottom:6px;left:50%;right:auto;transform:translateX(-50%);width:
   const held = {};
   const KEYS = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyQ', 'KeyE', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'ShiftLeft', 'ShiftRight']);
   const car = { x: 0, z: 0, h: 0, v: 0, steer: 0, lat: 0 };
-  const ALTITUDE_CALLOUTS = [2500, 1000, 500, 400, 300, 200, 100, 50, 40, 30, 20, 10];
+  const ALTITUDE_CALLOUTS = {
+    up: [2500, 1000, 500, 400, 300, 200],
+    down: [2500, 1000, 500, 400, 300]
+  };
   const plane = {
     y: 0, vy: 0, pitch: 0, roll: 0, flaps: 0, gear: true, spoil: false, grounded: false,
     phase: 'ground', lights: false, lastAltitudeFt: 0, heardCallouts: new Set(), sinkAlerted: false
@@ -788,7 +851,8 @@ body.pilot #bar{bottom:6px;left:50%;right:auto;transform:translateX(-50%);width:
   const player = { mode: 'vehicle', x: 0, z: 0, h: 0, speed: 0, bob: 0 };
   const crash = { damage: 0, cooldown: 0, shake: 0, flash: 0 };
   let CAR_R = 1.7, vehKind = 'car';
-  const isPlaneVehicle = () => vehKind === 'plane' || vehKind === 'jet';
+  const isPlaneVehicle = () => VEH[vehKind]?.flight === true && vehKind !== 'heli';
+  const isPlaneChoice = choice => VEH[choice]?.flight === true && choice !== 'heli';
   const CFG = { fwd: 36, rev: 11, acc: 15, brk: 26, yaw: 0.045, maxSteer: 0.52 };
   const race = { running: false, next: 0, start: 0, laps: 0, last: null, best: null, flash: '', flashT: -99 };
 
@@ -1058,14 +1122,15 @@ body.pilot #bar{bottom:6px;left:50%;right:auto;transform:translateX(-50%);width:
     const altitudeFt = plane.y * 3.28084;
     const descending = altitudeFt < plane.lastAltitudeFt;
     const ascending = altitudeFt > plane.lastAltitudeFt;
-    for (const threshold of ALTITUDE_CALLOUTS) {
+    const thresholds = descending ? ALTITUDE_CALLOUTS.down : ascending ? ALTITUDE_CALLOUTS.up : [];
+    for (const threshold of thresholds) {
       const key = (descending ? 'down' : 'up') + ':' + threshold;
       if (descending && plane.lastAltitudeFt >= threshold && altitudeFt < threshold && !plane.heardCallouts.has(key)) {
         plane.heardCallouts.add(key);
-        queueFlightAudio('assets/' + threshold + '-ft-over-the-ground.mp3');
+        queueFlightAudio('assets/audio/' + threshold + '-ft-over-the-ground.mp3');
       } else if (ascending && plane.lastAltitudeFt <= threshold && altitudeFt >= threshold && !plane.heardCallouts.has(key)) {
         plane.heardCallouts.add(key);
-        queueFlightAudio('assets/' + threshold + '.wav');
+        queueFlightAudio('assets/audio/' + threshold + '.wav');
       }
     }
     plane.lastAltitudeFt = altitudeFt;
@@ -1170,8 +1235,9 @@ body.pilot #bar{bottom:6px;left:50%;right:auto;transform:translateX(-50%);width:
   }
 
   async function importGLTF(url, targetLen, flip, rotationY = 0) {
-    const parsed = new URL(url);
-    const result = await BABYLON.SceneLoader.ImportMeshAsync('', parsed.href.slice(0, parsed.href.lastIndexOf('/') + 1), parsed.href.split('/').pop(), scene);
+    const parsed = new URL(url, document.baseURI);
+    const filename = parsed.pathname.slice(parsed.pathname.lastIndexOf('/') + 1) + parsed.search;
+    const result = await BABYLON.SceneLoader.ImportMeshAsync('', parsed.href.slice(0, parsed.href.lastIndexOf('/') + 1), filename, scene);
     const node = new BABYLON.TransformNode('gltfModel', scene);
     result.meshes.forEach(mesh => {
       if (!mesh.parent) mesh.parent = node;
@@ -1202,10 +1268,11 @@ body.pilot #bar{bottom:6px;left:50%;right:auto;transform:translateX(-50%);width:
   const inFlightDeck=()=>game.cam==='cockpit' && (isPlaneVehicle()||vehKind==='heli') && player.mode==='vehicle';
   function cockpitCamera(){
     const jet=vehKind==='jet', helicopter=vehKind==='heli';
-    const forward=jet?21:helicopter?2.7:carKey==='obj:plane'?13:3.5;
-    const height=jet?4.6:helicopter?2.2:carKey==='obj:plane'?3.6:1.9;
+    const cockpit=OBJ_PRESETS[vehKind]?.cockpit;
+    const forward=jet?21:helicopter?2.7:carKey==='obj:plane'?13:cockpit?.forward??3.5;
+    const height=jet?4.6:helicopter?2.2:carKey==='obj:plane'?3.6:cockpit?.height??1.9;
     const orient=BABYLON.Matrix.RotationYawPitchRoll(car.h,-plane.pitch,-plane.roll);
-    const eye=V3.TransformCoordinates(new V3(-0.36,height,forward),orient);
+    const eye=V3.TransformCoordinates(new V3(cockpit?.side??-0.36,height,forward),orient);
     cam.position.set(car.x+eye.x,plane.y+0.48+eye.y,car.z+eye.z);
     cam.rotation.set(-plane.pitch+0.075,car.h,-plane.roll);
     cam.fov=1.04;
@@ -1278,7 +1345,7 @@ body.pilot #bar{bottom:6px;left:50%;right:auto;transform:translateX(-50%);width:
   }
 
   async function addUrbanModel() {
-    const url = 'assets/models/urban.obj';
+    const url = 'assets/models/obj/urban.obj';
     const result = await importOBJ(url, 1000, false);
     result.node.parent = world;
     result.node.position.x += 250;
@@ -1546,7 +1613,7 @@ body.pilot #bar{bottom:6px;left:50%;right:auto;transform:translateX(-50%);width:
     carVisual.parent = carRoot;
     if (key==='obj:heli'||key==='heli') fitHeli(key==='heli');
 
-    if (game.carChoice==='plane' || game.carChoice==='jet') buildLandingLights();
+    if (isPlaneChoice(game.carChoice)) buildLandingLights();
     carKey = key;
   }
 
@@ -3435,7 +3502,7 @@ body.pilot #bar{bottom:6px;left:50%;right:auto;transform:translateX(-50%);width:
     updatePAPI();
     if (plane.phase === 'approach' && plane.y * 3.28084 < 500 && plane.vy < -5 && !plane.sinkAlerted) {
       plane.sinkAlerted = true;
-      queueFlightAudio('assets/SNKRAT.wav', true);
+      queueFlightAudio('assets/audio/SNKRAT.wav', true);
     }
     if (plane.y * 3.28084 > 600) plane.sinkAlerted = false;
     if (plane.y > 400) { plane.y = 400; plane.vy = Math.min(0, plane.vy); }
@@ -3538,7 +3605,7 @@ body.pilot #bar{bottom:6px;left:50%;right:auto;transform:translateX(-50%);width:
       target = new V3(activeX, alt, activeZ);
       rate = 5;
     } else if (game.cam === 'far') {
-      const distance = vehKind==='jet' ? 83 : carKey==='obj:plane' ? 64 : vehKind==='heli' ? 36 : 18;
+      const distance = vehKind==='jet' ? 83 : carKey==='obj:plane' ? 64 : vehKind==='heli' ? 36 : isPlaneVehicle() ? Math.max(24,preset.targetLen*1.25) : 18;
       desired = new V3(activeX-fx*distance, alt+distance*0.39, activeZ-fz*distance);
       target = new V3(activeX + fx * 4, alt + 1.5, activeZ + fz * 4);
       rate = 5;
@@ -3565,7 +3632,7 @@ body.pilot #bar{bottom:6px;left:50%;right:auto;transform:translateX(-50%);width:
       target = new V3(activeX + fx * 20, alt + 1.2, activeZ + fz * 20);
       rate = 30;
     } else if (flying) {
-      const distance = vehKind==='jet' ? 57 : carKey==='obj:plane' ? 42 : vehKind==='heli' ? 23 : 16;
+      const distance = vehKind==='jet' ? 57 : carKey==='obj:plane' ? 42 : vehKind==='heli' ? 23 : isPlaneVehicle() ? Math.max(18,preset.targetLen*0.8) : 16;
       desired = new V3(activeX - fx*distance, alt+distance*0.32, activeZ-fz*distance);
       target = new V3(activeX + fx * 6, alt, activeZ + fz * 6);
       rate = 6;
@@ -3732,7 +3799,7 @@ body.pilot #bar{bottom:6px;left:50%;right:auto;transform:translateX(-50%);width:
         } else {
           buildCity(game.world, null, 4000);
         }
-        if (game.carChoice === 'plane' || game.carChoice === 'jet') spawn = flightStart();
+        if (isPlaneChoice(game.carChoice)) spawn = flightStart();
         if (game.carChoice === 'heli') spawn = [-240, RUNWAY_Z, Math.PI / 2];
         if (game.carChoice === 'boat') spawn = [0, 0, 0];
         if(['walk','firstperson'].includes(game.mode) && homes.length){
@@ -3831,7 +3898,7 @@ body.pilot #bar{bottom:6px;left:50%;right:auto;transform:translateX(-50%);width:
   function refreshMenu() {
     $('mapBox').style.display = game.mode === 'race' ? 'none' : 'block';
     $('objBox').style.display = game.carChoice === 'obj' ? 'block' : 'none';
-    $('flightModeBox').style.display = (game.carChoice === 'plane' || game.carChoice === 'jet') ? 'block' : 'none';
+    $('flightModeBox').style.display = isPlaneChoice(game.carChoice) ? 'block' : 'none';
     $('heliPanel').hidden=game.carChoice!=='heli';
     $('railNote').hidden=game.mode!=='rail';
     $('homeNote').hidden=!['walk','firstperson'].includes(game.mode);
@@ -3860,6 +3927,42 @@ body.pilot #bar{bottom:6px;left:50%;right:auto;transform:translateX(-50%);width:
       icon: 'A',
       description: 'Local GPL-2 aircraft model with a bundled cockpit view.',
       choice: 'plane'
+    },
+    a380: {
+      title: 'Airbus A380',
+      icon: '8',
+      description: 'Bundled GLB passenger aircraft for open-world flight.',
+      choice: 'a380'
+    },
+    b773: {
+      title: 'Boeing 777-300ER',
+      icon: '7',
+      description: 'Bundled GLB passenger aircraft for open-world flight.',
+      choice: 'b773'
+    },
+    dc10: {
+      title: 'McDonnell Douglas DC-10',
+      icon: 'D',
+      description: 'Bundled GLB passenger aircraft for open-world flight.',
+      choice: 'dc10'
+    },
+    crj700: {
+      title: 'Bombardier CRJ700',
+      icon: 'C',
+      description: 'Bundled GLB regional aircraft for open-world flight.',
+      choice: 'crj700'
+    },
+    atr42: {
+      title: 'ATR 42',
+      icon: 'T',
+      description: 'Bundled GLB turboprop aircraft for open-world flight.',
+      choice: 'atr42'
+    },
+    sr22: {
+      title: 'Cirrus SR22',
+      icon: 'S',
+      description: 'Bundled GLB light aircraft for open-world flight.',
+      choice: 'sr22'
     },
     cockpit: {
       title: 'Flight deck',
