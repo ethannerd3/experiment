@@ -1239,7 +1239,13 @@ body.pilot #bar{bottom:6px;left:50%;right:auto;transform:translateX(-50%);width:
     node.scaling.setAll(s);
     node.position.set(-c.x * s, -mn.y * s, -c.z * s);
     node.rotation.y = (flip ? Math.PI : 0) + rotationY;
-    return { node, w: size.x * s, h: size.y * s, d: size.z * s };
+    return {
+      node,
+      w: size.x * s,
+      h: size.y * s,
+      d: size.z * s,
+      gearMeshes: meshes.filter(mesh => /landing gear/i.test(mesh.name))
+    };
   }
 
   const inFlightDeck=()=>game.cam==='cockpit' && (isPlaneVehicle()||vehKind==='heli') && player.mode==='vehicle';
