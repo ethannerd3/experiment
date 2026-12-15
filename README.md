@@ -16,9 +16,9 @@ repository root (for example, `python3 -m http.server`) and open
 | `licenses/` | Bundled model license notices |
 | `vendor/` | Babylon.js runtime and loaders |
 
-The local model menu includes the A380, 777-300ER, DC-10, CRJ700, ATR 42, SR22,
-Saab 340B, UH-60, SUV, and cockpit. The bus, train, and urban OBJ assets are also
-available to the game.
+The vehicle picker includes the A380, 777-300ER, DC-10, CRJ700, ATR 42, SR22,
+Saab 340B, UH-60, and SUV. The Saab's flight deck is available from its cockpit
+camera. The bus, train, and urban OBJ assets are also available to the game.
 
 ## Model sources and licenses
 

@@ -65,12 +65,6 @@ input[type=text]{width:100%;background:#080f1e;border:1px solid #334155;color:va
 input[type=file]{width:100%;margin-top:10px;padding:9px;border:1px dashed #475569;border-radius:10px;background:#080f1e;font:inherit;color:#cbd5e1}
 label.chk{display:flex;gap:8px;align-items:center;margin-top:10px;font-size:13px;color:#dbeafe}
 #objBox{margin-top:10px;padding:14px;border:1px solid var(--line);border-radius:14px;background:rgba(8,15,30,.48)}
-.model-preview{margin-top:14px;padding:14px;border:1px solid var(--line);border-radius:14px;background:rgba(8,15,30,.48)}
-.model-preview .opts{margin-bottom:10px}
-.model-preview .preview-card{display:grid;grid-template-columns:88px 1fr;gap:14px;align-items:center;padding:14px;border-radius:12px;background:rgba(2,6,23,.5)}
-.model-preview .model-icon{display:grid;place-items:center;aspect-ratio:1;border:1px solid rgba(56,189,248,.45);border-radius:14px;background:linear-gradient(135deg,#172554,#0c4a6e);font-size:30px;font-weight:900;color:#bae6fd}
-.model-preview .preview-card strong{display:block;margin-bottom:5px;font-size:15px}
-.model-preview .preview-card p{margin:0}
 #touchControls{position:fixed;inset:auto 14px 88px;display:none;justify-content:space-between;align-items:end;gap:20px;pointer-events:none;z-index:3}
 .touch-group{display:grid;grid-template-columns:repeat(2,58px);gap:8px;pointer-events:auto}
 .touch-group.action{grid-template-columns:repeat(2,58px)}
@@ -88,7 +82,6 @@ label.chk{display:flex;gap:8px;align-items:center;margin-top:10px;font-size:13px
   #bar{gap:5px;padding:6px}
   #bar button{padding:8px 10px;font-size:12px}
   #bar #btnProp{display:none}
-  .model-preview .preview-card{grid-template-columns:64px 1fr}
 }
 @media(max-width:430px){
   .opts,.opts.three,.opts.four,.opts.veh{grid-template-columns:1fr}
@@ -235,6 +228,12 @@ body.pilot #bar{bottom:6px;left:50%;right:auto;transform:translateX(-50%);width:
         <button data-v="jet">Twinjet ✈</button>
         <button data-v="plane">Saab 340</button>
         <button data-v="heli">Sikorsky UH-60M</button>
+        <button data-v="a380">Airbus A380</button>
+        <button data-v="b773">Boeing 777-300ER</button>
+        <button data-v="dc10">McDonnell Douglas DC-10</button>
+        <button data-v="crj700">Bombardier CRJ700</button>
+        <button data-v="atr42">ATR 42</button>
+        <button data-v="sr22">Cirrus SR22</button>
         <button data-v="boat">Boat</button>
         <button data-v="realcar">OBJ SUV</button>
         <button data-v="objbus">OBJ bus</button>
@@ -270,28 +269,6 @@ body.pilot #bar{bottom:6px;left:50%;right:auto;transform:translateX(-50%);width:
           <p class="dim small">P starts or pauses the tug. After disconnect, J lines up on runway 09 or ↑ lets you taxi yourself. Space brakes. Gate departures use Toronto when OpenStreetMap is selected.</p>
         </div>
         <p class="dim small">For takeoff hold ↑ until 80 km/h, then hold S to climb. Approach starts on final at 45 m with gear down and flaps set. Airborne starts at 180 m with gear up.</p>
-      </div>
-      <div class="model-preview">
-        <h3>Local model library</h3>
-        <div class="opts four" id="modelChoices">
-          <button class="on" data-model="saab">Saab 340</button>
-          <button data-model="a380">A380</button>
-          <button data-model="b773">777-300ER</button>
-          <button data-model="dc10">DC-10</button>
-          <button data-model="crj700">CRJ700</button>
-          <button data-model="atr42">ATR 42</button>
-          <button data-model="sr22">SR22</button>
-          <button data-model="cockpit">Cockpit</button>
-          <button data-model="heli">UH-60</button>
-          <button data-model="car">SUV</button>
-        </div>
-        <div class="preview-card">
-          <div class="model-icon" id="modelIcon" aria-hidden="true">A</div>
-          <div>
-            <strong id="modelTitle">Saab 340B</strong>
-            <p class="dim small" id="modelDescription">Local GPL-2 aircraft model with a bundled cockpit view.</p>
-          </div>
-        </div>
       </div>
       <p class="dim small">All vehicle models and the Babylon.js runtime are bundled in this repository for offline play. Model licenses are listed in <code>licenses/</code>.</p>
       <div id="objBox" style="display:none">
@@ -3921,79 +3898,6 @@ body.pilot #bar{bottom:6px;left:50%;right:auto;transform:translateX(-50%);width:
     $('btnLights').style.display = isPlaneVehicle() ? 'inline-block' : 'none';
     $('btnLights').textContent = 'Landing lights: ' + (plane.lights ? 'On' : 'Off');
   }
-  const LOCAL_MODELS = {
-    saab: {
-      title: 'Saab 340B',
-      icon: 'A',
-      description: 'Local GPL-2 aircraft model with a bundled cockpit view.',
-      choice: 'plane'
-    },
-    a380: {
-      title: 'Airbus A380',
-      icon: '8',
-      description: 'Bundled GLB passenger aircraft for open-world flight.',
-      choice: 'a380'
-    },
-    b773: {
-      title: 'Boeing 777-300ER',
-      icon: '7',
-      description: 'Bundled GLB passenger aircraft for open-world flight.',
-      choice: 'b773'
-    },
-    dc10: {
-      title: 'McDonnell Douglas DC-10',
-      icon: 'D',
-      description: 'Bundled GLB passenger aircraft for open-world flight.',
-      choice: 'dc10'
-    },
-    crj700: {
-      title: 'Bombardier CRJ700',
-      icon: 'C',
-      description: 'Bundled GLB regional aircraft for open-world flight.',
-      choice: 'crj700'
-    },
-    atr42: {
-      title: 'ATR 42',
-      icon: 'T',
-      description: 'Bundled GLB turboprop aircraft for open-world flight.',
-      choice: 'atr42'
-    },
-    sr22: {
-      title: 'Cirrus SR22',
-      icon: 'S',
-      description: 'Bundled GLB light aircraft for open-world flight.',
-      choice: 'sr22'
-    },
-    cockpit: {
-      title: 'Flight deck',
-      icon: 'C',
-      description: 'Saab flight deck with live instruments, attitude indicator and navigation display.',
-      choice: 'plane'
-    },
-    heli: {
-      title: 'Sikorsky UH-60',
-      icon: 'H',
-      description: 'Local GPL-3 helicopter model with a rotating rotor.',
-      choice: 'heli'
-    },
-    car: {
-      title: 'SUV',
-      icon: 'V',
-      description: 'Local CC BY-NC-SA SUV model for road driving.',
-      choice: 'realcar'
-    }
-  };
-  function selectLocalModel(key) {
-    const model = LOCAL_MODELS[key];
-    if (!model) return;
-    $('modelChoices').querySelectorAll('button').forEach(button => button.classList.toggle('on', button.dataset.model === key));
-    $('modelIcon').textContent = model.icon;
-    $('modelTitle').textContent = model.title;
-    $('modelDescription').textContent = model.description;
-    game.carChoice = model.choice;
-    if(key==='cockpit')game.cam='cockpit';
-    syncCarButtons();
-  }
   async function dropProp() {
     if (!game.running) { hudStatus('Start a game first.'); return; }
     if (!game.carSource) { hudStatus('Choose an OBJ file or URL in the menu first.'); return; }
@@ -4047,10 +3951,6 @@ body.pilot #bar{bottom:6px;left:50%;right:auto;transform:translateX(-50%);width:
       }
       refreshMenu();
     });
-  });
-  $('modelChoices').addEventListener('click', e => {
-    const button = e.target.closest('button[data-model]');
-    if (button) selectLocalModel(button.dataset.model);
   });
   $('objUrl').addEventListener('change', e => {
     const v = e.target.value.trim();
