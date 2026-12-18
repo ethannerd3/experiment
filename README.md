@@ -32,3 +32,30 @@ camera. The bus, train, and urban OBJ assets are also available to the game.
 
 The Saab OBJ is a converted derivative of the GPL-2.0 source model; the cockpit,
 UH-60, and SUV files are bundled without modification.
+
+## Regional flights and shared traffic
+
+Generated cities cover 16 × 16 km. Press N to cycle between Central and four
+regional airports. The amber runway is your destination. Radar is north-up,
+with distant contacts pinned to its edge. Distances are nautical miles.
+
+Hold ↑ and pull back with S at 60 kt in the SR22 or 90 kt in other airplanes.
+Use W to lower the nose, A/D to bank, Q/E for rudder, F for flaps, G for gear,
+B for spoilers, X for the cockpit, and Space for wheel brakes. The approach
+start holds speed and follows a shallow descent until you take over. In a stall,
+release S, add power, level the wings and let the nose drop before pulling up.
+Flight tuning is for the game's short runways.
+
+Auto multiplayer uses a public EMQX MQTT WebSocket relay and a local
+BroadcastChannel. Players on the same map automatically see one another as
+simplified vehicles or walkers with cyan radar contacts. Rail uses separate
+rooms. Races and interiors stay local. Each client shows up to 24 peers.
+Traffic is visual only. Collisions, AI, weather and scores are simulated locally.
+
+The public topic carries a random session ID, sequence number, vehicle category
+and game position and rotation. Anyone can observe or imitate traffic. Uncheck
+Auto multiplayer before starting to disable networking. If the relay is blocked
+or unavailable, play continues locally. Online indicates a confirmed broker
+subscription. No server code or build step is needed on GitHub Pages.
+
+Run the regression tests with Node.js 22+ using `node --test tests/simulation.cjs`.

@@ -109,6 +109,8 @@ body.pilot #bar{bottom:6px;left:50%;right:auto;transform:translateX(-50%);width:
   #dashboard{padding-bottom:54px}
   #deckNotice{font-size:11px;padding:6px}
 }
+#radar{position:fixed;right:16px;top:16px;width:min(180px,24vw);pointer-events:none;border-radius:16px;border:1px solid #456173}
+#multi{accent-color:#38d7cf;width:auto}
 </style>
 </head>
 <body>
@@ -116,8 +118,9 @@ body.pilot #bar{bottom:6px;left:50%;right:auto;transform:translateX(-50%);width:
 
 <div id="deck" hidden><div id="deckNotice"></div><div id="dashboard"><canvas id="gauges" width="1000" height="226" aria-label="Flight instruments and airport map"></canvas></div></div>
 <div id="impact"></div>
+<canvas id="radar" width="200" height="224" hidden aria-label="Traffic and airport radar"></canvas>
 <div id="hud">
-  <div class="speed"><span id="spd">0</span><small> km/h</small></div>
+  <div class="speed"><span id="spd">0</span><small id="unit"> km/h</small></div>
   <div id="mode">Not started</div>
   <div id="env"></div>
   <div id="alt"></div>
@@ -268,7 +271,7 @@ body.pilot #bar{bottom:6px;left:50%;right:auto;transform:translateX(-50%);width:
           </div>
           <p class="dim small">P starts or pauses the tug. After disconnect, J lines up on runway 09 or ↑ lets you taxi yourself. Space brakes. Gate departures use Toronto when OpenStreetMap is selected.</p>
         </div>
-        <p class="dim small">For takeoff hold ↑ until 80 km/h, then hold S to climb. Approach starts on final at 45 m with gear down and flaps set. Airborne starts at 180 m with gear up.</p>
+        <p class="dim small">Hold ↑ to 60 kt (SR22) or 90 kt (others), then pull up with S. If you stall, release S, press ↑ and lower the nose with W. N cycles airports. Approach starts at 148 ft on an assisted glide. Power or pitch input takes over. Airborne starts at 591 ft with gear up.</p>
       </div>
       <p class="dim small">All vehicle models and the Babylon.js runtime are bundled in this repository for offline play. Model licenses are listed in <code>licenses/</code>.</p>
       <div id="objBox" style="display:none">
@@ -279,12 +282,16 @@ body.pilot #bar{bottom:6px;left:50%;right:auto;transform:translateX(-50%);width:
       </div>
     </div>
 
+    <label><input id="multi" type="checkbox" checked> Auto multiplayer</label>
+    <p class="small dim">Shares anonymous game positions on a public relay. Cyan marks other players. Races stay solo. Generated maps span 16 × 16 km with five airports.</p>
     <button id="start" class="primary">Start</button>
     <button id="resume" class="primary" style="background:#1c2744;border-color:#33487a">Resume</button>
     <div id="msg"></div>
   </div>
 </div>
 
+<script src="flight.js"></script>
+<script src="traffic.js"></script>
 <script>
 (function () {
   'use strict';
@@ -316,7 +323,7 @@ body.pilot #bar{bottom:6px;left:50%;right:auto;transform:translateX(-50%);width:
   scene.fogColor = C3(0.55, 0.74, 0.92);
 
   const cam = new BABYLON.FreeCamera('cam', new V3(0, 8, -14), scene);
-  cam.minZ = 0.2; cam.maxZ = 5000; cam.fov = 0.95;
+  cam.minZ = 0.2; cam.maxZ = 11000; cam.fov = 0.95;
 
   const hemi = new BABYLON.HemisphericLight('hemi', new V3(0, 1, 0), scene);
   hemi.intensity = 0.85;
@@ -577,7 +584,7 @@ body.pilot #bar{bottom:6px;left:50%;right:auto;transform:translateX(-50%);width:
   }
   function makeNightSky() {
     const sky=BABYLON.MeshBuilder.CreateSphere('night sky',{
-      diameter:7400,segments:32,sideOrientation:BABYLON.Mesh.BACKSIDE
+      diameter:20000,segments:32,sideOrientation:BABYLON.Mesh.BACKSIDE
     },scene);
     sky.infiniteDistance=true;
     sky.isPickable=false;
@@ -849,8 +856,10 @@ body.pilot #bar{bottom:6px;left:50%;right:auto;transform:translateX(-50%);width:
   let playerVisual = null;
 
   function clearWorld() {
+    disconnect();
     if(room)leaveHouse();
     standBridges.clear();groundOps=null;tug=null;
+    fields.length=1;destination=0;
     homes.length=0;service=null;platformCrowds.length=0;
     $('route').hidden=true;
     ai.forEach(a => a.root.dispose(false, false));
@@ -1115,7 +1124,8 @@ body.pilot #bar{bottom:6px;left:50%;right:auto;transform:translateX(-50%);width:
 
   function updatePAPI() {
     if (!papiLights.length) return;
-    const distance = Math.max(1, 170 - car.x);
+    if(Math.abs(car.z-RUNWAY_Z)>120 || car.x>280 || car.x< -1600){papiStatus='';return;}
+    const distance = Math.max(1, -car.x);
     const angle = Math.atan2(plane.y, distance) * 180 / Math.PI;
     let whiteCount;
     if (angle >= 3.6) whiteCount = 4;
@@ -1308,11 +1318,11 @@ body.pilot #bar{bottom:6px;left:50%;right:auto;transform:translateX(-50%);width:
     c.translate(car.x,car.z);c.rotate(-car.h);
     c.fillStyle=mint;c.beginPath();c.moveTo(0,27);c.lineTo(16,-21);c.lineTo(0,-10);c.lineTo(-16,-21);c.closePath();c.fill();
     c.restore();
-    if(Math.abs(car.x)>300||Math.abs(car.z+555)>188){
+    if(destination || Math.abs(car.x)>300||Math.abs(car.z+555)>188){
       rect(526,56,238,131,'#091d2c');
-      const bearing=(Math.round(Math.atan2(-car.x,RUNWAY_Z-car.z)*180/Math.PI)+360)%360;
-      label('TO RUNWAY',645,90,16,dim);label(bearing+'°',645,126,28,mint);
-      label(Math.round(Math.hypot(car.x,car.z-RUNWAY_Z))+' m',645,161,20);
+      const nav=navigation();
+      label(nav.name,645,90,16,dim);label(nav.course,645,126,28,mint);
+      label(nav.range,645,161,20);
     }
     label('V/S   FT/MIN',890,39,16,dim);
     label((plane.vy>0.05?'+':'')+Math.round(plane.vy*196.85),890,75,29,plane.vy< -5?amber:mint);
@@ -1320,7 +1330,7 @@ body.pilot #bar{bottom:6px;left:50%;right:auto;transform:translateX(-50%);width:
     label(vehKind==='heli'?'ROTOR':plane.gear?'GEAR DOWN':'GEAR UP',890,122,18,plane.gear?mint:amber);
     label(vehKind==='heli'?'COLLECTIVE':'FLAPS  '+plane.flaps,890,153,17);
     label(groundOps?groundOps.stage.toUpperCase():plane.grounded?'GROUND':'FLIGHT',890,188,17,amber);
-    $('deckNotice').textContent=crash.wrecked?'Wrecked · R reset':groundHint()||$('status').textContent||VEH[vehKind].label;
+    $('deckNotice').textContent=crash.wrecked?'Wrecked · R reset':plane.stalled?'STALL · Lower nose and add power':groundHint()||$('status').textContent||VEH[vehKind].label;
   }
   function toggleDeck(){
     if(!game.running||game.paused||(!isPlaneVehicle()&&vehKind!=='heli'))return;
@@ -2083,6 +2093,7 @@ body.pilot #bar{bottom:6px;left:50%;right:auto;transform:translateX(-50%);width:
     sun.position=cam.position.subtract(sunDir.scale(180));
   }
   function railHUD(){
+    $('unit').textContent=' km/h';
     const s=service,t=s.train,[x,name]=stops[s.next];
     $('route').hidden=false;
     stationDots.forEach((dot,i)=>dot.classList.toggle('next',i===s.next));
@@ -2256,7 +2267,7 @@ body.pilot #bar{bottom:6px;left:50%;right:auto;transform:translateX(-50%);width:
       const stand=stands.find(g=>g.id===game.gate)||stands[0];
       return [stand.x,standZ,0];
     }
-    return [game.flightMode==='approach'?-500:-240,RUNWAY_Z,Math.PI/2];
+    return [game.flightMode==='approach'?Math.max(-worldHalf,-860):-240,RUNWAY_Z,Math.PI/2];
   }
   function resetGroundOps(){
     if(tug && !tug.isDisposed())tug.dispose();
@@ -2414,8 +2425,69 @@ body.pilot #bar{bottom:6px;left:50%;right:auto;transform:translateX(-50%);width:
   }
 
   // ---------- procedural city ----------
+  const fields=[{name:'Central',x:0,z:RUNWAY_Z,length:560}];
+  let destination=0;
+  function navigation(){
+    const f=fields[destination], dx=f.x-car.x, dz=f.z-car.z;
+    const bearing=(Math.round(Math.atan2(dx,dz)*180/Math.PI)+360)%360;
+    return {name:f.name,course:String(bearing).padStart(3,'0')+'°',range:(Math.hypot(dx,dz)/1852).toFixed(2)+' NM'};
+  }
+  function buildRegion(map){
+    const random=rng(map.seed+81);
+    const asphalt=mat('#414951'), white=mat('#eef3ef'), lamp=emissiveMat('#b8ffff');
+    const crops=['#64824c','#93a761','#b49f62','#62794a','#477259'].map(c=>mat(c));
+    const walls=['#acb4ba','#566d7c','#cec5b3'].map(c=>mat(c));
+    // Batch all rural geometry by material so scale doesn't imply thousands of draws.
+    const batches=new Map();
+    function slab(x,z,w,d,h,material,y=0){
+      if(!batches.has(material))batches.set(material,[]);
+      batches.get(material).push(w,0,0,0,0,h,0,0,0,0,d,0,x,y+h/2,z,1);
+    }
+    for(let x=-7800;x<8000;x+=400)for(let z=-7800;z<8000;z+=400){
+      if(Math.max(Math.abs(x),Math.abs(z))<1100)continue;
+      slab(x,z,392,394,0.04,crops[Math.floor(random()*5)]);
+    }
+    for(const side of [-1,1]){
+      slab(side*3380,144,5240,18,0.1,asphalt);
+      slab(-192,side*3380,18,5240,0.1,asphalt);
+      slab(side*6000,0,18,12200,0.1,asphalt);
+      slab(0,side*6000,12000,18,0.1,asphalt);
+      for(let i=800;i<6000;i+=48){
+        slab(side*i,144,20,0.35,0.02,white,0.1);
+        slab(-192,side*i,0.35,20,0.02,white,0.1);
+      }
+    }
+    for(const [name,x,z] of [['Eastport',5200,-600],['Westhaven',-5200,-600],['North Ridge',0,5400],['South Bay',0,-5400]]){
+      fields.push({name,x,z,length:1200});
+      slab(x,z,1200,44,0.15,asphalt);
+      slab(x,z+86,800,100,0.15,asphalt);
+      for(const i of [-380,380])slab(x+i,z+29,24,24,0.15,asphalt);
+      for(let i=-570;i<=570;i+=30){
+        slab(x+i,z,15,1,0.03,white,0.15);
+        for(const side of [-1,1])slab(x+i,z+side*21,1,1,0.65,lamp,0.15);
+      }
+      for(const side of [-1,1])for(let j=-16;j<=16;j+=4)slab(x+side*585,z+j,18,2,0.03,white,0.15);
+      const dir=z>0 || x!==0 ? 1 : -1;
+      const townZ=z+dir*(x?744:600);
+      slab(x+300,(townZ+z)/2,16,Math.abs(townZ-z),0.11,asphalt);
+      for(let i=-6;i<=6;i++)for(const side of [-1,1]){
+        const bx=x+i*80+20,bz=townZ+side*60,h=10+random()**3*83;
+        slab(bx,bz,45,50,h,walls[Math.floor(random()*3)]);
+        slab(bx,bz,46,51,1,lamp,h);
+        addCollider(bx,bz,45,50,h+1,0,'building');
+      }
+    }
+    for(const [material,data] of batches){
+      const mesh=BABYLON.MeshBuilder.CreateBox('countryside',{size:1},scene);
+      mesh.parent=world;mesh.material=material;
+      mesh.thinInstanceSetBuffer('matrix',new Float32Array(data),16,true);
+      mesh.thinInstanceRefreshBoundingInfo();
+    }
+  }
+
   function buildCity(preset, tex, size) {
     const map = MAPS[preset] || MAPS.toronto;
+    if(!tex) size=16200;
     const ground = BABYLON.MeshBuilder.CreateGround('ground', { width: size, height: size }, scene);
     ground.parent = world;
     ground.receiveShadows = true;
@@ -2427,7 +2499,8 @@ body.pilot #bar{bottom:6px;left:50%;right:auto;transform:translateX(-50%);width:
     } else {
       ground.material = mat(map.ground, 0.02);
     }
-    worldHalf = RING_R + 60;
+    worldHalf = tex ? RING_R + 60 : 8000;
+    if(!tex) buildRegion(map);
 
     // roads: vertical lines skip the river; horizontal lines are cut by the river except at bridges
     const asphalt = mat('#2b2e35', 0.02);
@@ -2479,7 +2552,7 @@ body.pilot #bar{bottom:6px;left:50%;right:auto;transform:translateX(-50%);width:
       for (let j = 0; j < N; j++) {
         const cx = (i - (N - 1) / 2) * P, cz = (j - (N - 1) / 2) * P;
         if (Math.abs(cx) < RIVER_HALF + BLOCK / 2) continue;      // river column
-        if (inAirport(cx, cz)) continue;                           // airport zone
+        if (inAirport(cx, cz) || Math.abs(cz-RUNWAY_Z)<65) continue;                           // airport zone
         const kind = pickKind();
         if(game.mode==='rail' && Math.abs(cz-300)<36)continue;
         if (kind === 'gap') continue;
@@ -2924,11 +2997,11 @@ body.pilot #bar{bottom:6px;left:50%;right:auto;transform:translateX(-50%);width:
   // ---------- physics helpers ----------
   function placeCar(x, z, h) {
     car.x = x; car.z = z; car.h = h; car.v = 0; car.steer = 0; car.lat = 0;
-    plane.y = 0; plane.vy = 0; plane.pitch = 0; plane.roll = 0; plane.flaps = 0; plane.gear = true; plane.spoil = false;
+    plane.approachAssist=false; plane.stalled=false; plane.y = 0; plane.vy = 0; plane.pitch = 0; plane.roll = 0; plane.flaps = 0; plane.gear = true; plane.spoil = false;
     plane.phase = 'ground'; plane.lights = false; plane.lastAltitudeFt = 0;
     plane.heardCallouts.clear(); plane.sinkAlerted = false;
     if (isPlaneVehicle() && game.flightMode === 'approach') {
-      car.v = 55; plane.y = 45; plane.vy = -2.8; plane.pitch = -0.05; plane.flaps = 2;
+      plane.approachAssist=true; car.v = 55; plane.y = 45; plane.vy = -2.8; plane.pitch = -0.05; plane.flaps = 2;
       plane.phase = 'approach'; plane.lastAltitudeFt = plane.y * 3.28084;
     } else if (isPlaneVehicle() && game.flightMode === 'airborne') {
       car.v = 65; plane.y = 180; plane.vy = 0; plane.pitch = 0.05; plane.gear = false;
@@ -3405,7 +3478,7 @@ body.pilot #bar{bottom:6px;left:50%;right:auto;transform:translateX(-50%);width:
     } else {
       plane.grounded = false;
     }
-    if (plane.y > 500) { plane.y = 500; plane.vy = Math.min(0, plane.vy); }
+    if (plane.y > 2400) { plane.y = 2400; plane.vy = Math.min(0, plane.vy); }
     car.x += Math.sin(car.h) * car.v * dt;
     car.z += Math.cos(car.h) * car.v * dt;
   }
@@ -3417,40 +3490,10 @@ body.pilot #bar{bottom:6px;left:50%;right:auto;transform:translateX(-50%);width:
     const pit=(held.KeyS?1:0)-(held.KeyW?1:0);
     const ail=steering();
     const rud = (held.KeyE ? 1 : 0) - (held.KeyQ ? 1 : 0);
-    const STALL = 18 - 3 * plane.flaps;
-    let drag = 0.0006 * car.v * car.v + 0.02 * car.v;
-    drag += plane.flaps * 0.0008 * car.v * car.v;
-    if (plane.gear) drag += 0.0012 * car.v * car.v;
-    if (plane.spoil) drag += 0.0035 * car.v * car.v;
-    car.v = clamp(car.v + thr * 12 * dt - drag * dt, 0, 90);
-    if(plane.grounded && held.Space)car.v=Math.max(0,car.v-30*dt);
-    plane.pitch += pit * 0.9 * dt;
-    if (!pit) plane.pitch *= Math.max(0, 1 - 1.5 * dt);
-    plane.pitch = clamp(plane.pitch, -0.6, 0.6);
-    plane.roll += ((plane.grounded?0:ail*0.6) - plane.roll) * Math.min(1, 3 * dt);
-    const speedK = clamp(car.v / 25, 0, 1);
-    if(plane.grounded) {
-      car.h+=clamp(ail+rud,-1,1)*clamp(car.v/6,0,1)*1.12/(1+car.v*0.038)*dt;
-      plane.pitch=clamp(plane.pitch,0,0.12);
-    }else car.h+=(Math.sin(plane.roll)*0.58+rud*0.6)*speedK*dt;
-    const liftMul = (1 + 0.25 * plane.flaps) * (plane.spoil ? 0.4 : 1);
-    const lift = clamp((car.v - STALL) / 25, 0, 1) * liftMul;
-    if (car.v < STALL * 0.8 && plane.pitch > 0.2) plane.pitch -= dt * 0.8;
-    if (!plane.grounded && car.v < STALL) {
-      const deficit = 1-car.v/STALL;
-      plane.pitch = smooth(plane.pitch,-0.28,2.5*deficit,dt);
-      plane.vy -= 8*deficit*dt;
-    }
-    const vyT = car.v * Math.sin(plane.pitch) * 0.9 + lift * 2.5 * Math.cos(plane.pitch) - (plane.spoil ? 0.02 * car.v : 0);
-    plane.vy += (vyT - plane.vy) * Math.min(1, 1.5 * dt) - (1 - clamp(lift, 0, 1)) * 1.5 * dt;
-    if (!pit && plane.phase === 'approach' && plane.y > 1) {
-      const targetVy = -Math.tan(3 * Math.PI / 180) * car.v;
-      plane.vy += (targetVy - plane.vy) * Math.min(1, 2.5 * dt);
-    }
-    plane.y += plane.vy * dt;
-    const onRunway = car.x >= RUNWAY.x0 && car.x <= RUNWAY.x1 && car.z >= RUNWAY.z0 && car.z <= RUNWAY.z1;
-    // Small upward steps must accumulate even at high frame rates.
-    if (plane.y <= 0 || (plane.grounded && (car.v < STALL || plane.pitch < 0.03))) {
+    flightStep(plane,car,{power:thr,elevator:pit,bank:ail,rudder:rud,brake:held.Space},dt,vehKind);
+    const onRunway = fields.some(f=>Math.abs(car.x-f.x)<=f.length/2 && Math.abs(car.z-f.z)<=22);
+    if (plane.y <= 0) {
+      plane.stalled=false;
       if (!plane.grounded && plane.vy < -1) {
         const severity = Math.abs(plane.vy) * 4 + Math.max(0, car.v - 35) * 0.15;
         if (!plane.gear) {
@@ -3488,14 +3531,23 @@ body.pilot #bar{bottom:6px;left:50%;right:auto;transform:translateX(-50%);width:
       queueFlightAudio('assets/audio/SNKRAT.wav', true);
     }
     if (plane.y * 3.28084 > 600) plane.sinkAlerted = false;
-    if (plane.y > 400) { plane.y = 400; plane.vy = Math.min(0, plane.vy); }
+    if (plane.y > 2400) { plane.y = 2400; plane.vy = Math.min(0, plane.vy); }
     const hs = car.v * Math.cos(plane.pitch);
     car.x += Math.sin(car.h) * hs * dt;
     car.z += Math.cos(car.h) * hs * dt;
   }
 
   function updateCar(dt) {
-    if (dt<=0 || crash.wrecked) return;
+    if (dt<=0) return;
+    if (crash.wrecked) {
+      if (VEH[vehKind].flight && plane.y>0) {
+        plane.vy=Math.min(0,plane.vy)-9.81*dt;
+        plane.y=Math.max(0,plane.y+plane.vy*dt);
+        plane.pitch=smooth(plane.pitch,-0.65,2,dt);
+        if (!plane.y) Object.assign(plane,{grounded:true,phase:'ground',vy:0,stalled:false});
+      }
+      return;
+    }
     // Bound integration steps so steering and contact response survive slow frames.
     const steps = Math.ceil(dt*90);
     for (let i=0;i<steps && !crash.wrecked;i++) advanceVehicle(dt/steps);
@@ -3643,11 +3695,13 @@ body.pilot #bar{bottom:6px;left:50%;right:auto;transform:translateX(-50%);width:
 
   const MAP_NAMES = { toronto: 'Toronto', hongkong: 'Hong Kong', newyork: 'New York', london: 'London', urban: 'Urban OBJ', osm: 'OpenStreetMap', esri: 'Esri satellite' };
   function updateHUD(now) {
-    $('spd').textContent = Math.round(Math.abs(player.mode === 'walk' ? player.speed : car.v) * 3.6);
+    const air=player.mode==='vehicle' && VEH[vehKind].flight;
+    $('unit').textContent=air?' kt':' km/h';
+    $('spd').textContent=Math.round(Math.abs(player.mode==='walk'?player.speed:car.v)*(air?1.94384:3.6));
     if (isPlaneVehicle()) {
-      $('alt').textContent = 'Flight mode ' + (plane.phase === 'ground' ? 'Ground' : plane.phase === 'approach' ? 'Approach' : 'Airborne') + ' · altitude ' + Math.round(plane.y) + ' m · pitch ' + Math.round(plane.pitch * 57.3) + '° · flaps ' + plane.flaps + ' · gear ' + (plane.gear ? 'down' : 'up') + ' · lights ' + (plane.lights ? 'on' : 'off') + (papiStatus ? ' · PAPI ' + papiStatus : '');
+      $('alt').textContent = 'Flight mode ' + (plane.phase === 'ground' ? 'Ground' : plane.phase === 'approach' ? 'Approach' : 'Airborne') + ' · altitude ' + Math.round(plane.y*3.28084) + ' ft · ' + Math.round(plane.vy*196.85) + ' ft/min · pitch ' + Math.round(plane.pitch * 57.3) + '° · flaps ' + plane.flaps + ' · gear ' + (plane.gear ? 'down' : 'up') + ' · lights ' + (plane.lights ? 'on' : 'off') + (papiStatus ? ' · PAPI ' + papiStatus : '');
     } else if (vehKind === 'heli') {
-      $('alt').textContent = 'Altitude ' + Math.round(plane.y) + ' m · ' + (plane.grounded ? 'on ground' : 'airborne');
+      $('alt').textContent = 'Altitude ' + Math.round(plane.y*3.28084) + ' ft · ' + (plane.grounded ? 'on ground' : 'airborne');
     } else {
       $('alt').textContent = '';
     }
@@ -3809,6 +3863,7 @@ body.pilot #bar{bottom:6px;left:50%;right:auto;transform:translateX(-50%);width:
       if(game.mode==='walk'||game.mode==='firstperson')cam.position.set(player.x,1.7,player.z);
       refreshCasters();
       applyEnv();
+      activeWorld=game.world;
       game.activeMode=game.mode;
       game.running = true;
       game.paused = false;
@@ -3821,7 +3876,71 @@ body.pilot #bar{bottom:6px;left:50%;right:auto;transform:translateX(-50%);width:
       $('resume').style.display = game.running ? 'block' : 'none';
     }
   }
+  let network=null, activeWorld, lastRadar=-Infinity;
+  function peerModel(type){
+    const node=new BABYLON.TransformNode('other player',scene);
+    node.parent=world;
+    const cyan=emissiveMat('#36ebfa'),white=mat('#edfaff'),glass=mat('#174965');
+    function block(w,h,d,x,y,z,m){vpart('traffic',w,h,d,x,y,z,m,node);}
+    if(type==='plane'||type==='heli'){
+      block(2,2,12,0,2,0,white);
+      block(1.9,1,2,0,2.5,5,glass);
+      block(0.4,3,2,0,3,-5,cyan);
+      block(5,0.25,1,0,2,-5,cyan);
+      block(14,0.22,type==='plane'?2:0.4,0,type==='plane'?2:4,0,white);
+    }else if(type==='walk'){
+      block(0.6,1.4,0.45,0,0.7,0,cyan);block(0.4,0.4,0.4,0,1.6,0,white);
+    }else{
+      const length=type==='train'?18:type==='boat'?6:4;
+      block(2,0.9,length,0,0.65,0,cyan);
+      block(1.8,0.65,length*0.6,0,1.4,0,glass);
+      if(type==='car')for(const x of [-1,1])for(const z of [-1.3,1.3])block(0.25,0.65,0.7,x,0.35,z,glass);
+    }
+    return node;
+  }
+  function disconnect(){
+    network?.close();network=null;
+    $('radar').hidden=true;
+  }
+  function updateSession(now,dt){
+    const walking=player.mode==='walk'&&!service;
+    const type=service?'train':walking?'walk':isPlaneVehicle()?'plane':['boat','heli'].includes(vehKind)?vehKind:'car';
+    const node=service?service.train.root:walking?walkRoot:carRoot;
+    if(!network && $('multi').checked && game.mode!=='race'){
+      network=sharedTraffic(activeWorld+(service?'-rail':''),peerModel);
+    }
+    network?.update(now,dt,type,node);
+    if(now-lastRadar<100)return;
+    lastRadar=now;
+    const canvas=$('radar'),air=type==='plane'||type==='heli';
+    canvas.hidden=!air&&!network;
+    if(canvas.hidden)return;
+    const c=canvas.getContext('2d'), {x,z}=node.position;
+    c.fillStyle='#071929eb';c.fillRect(0,0,200,air?224:200);
+    c.font='bold 12px monospace';c.textAlign='center';
+    c.fillStyle='#90edfa';c.fillText(network?.status||'Solo',100,18);
+    c.save();c.translate(100,106);
+    const scale=air?0.009:0.13;
+    c.strokeStyle='#34556a';
+    for(const r of [37,74]){c.beginPath();c.arc(0,0,r,0,TAU);c.stroke();}
+    c.fillStyle='#b9d1e0';c.fillText('N',0,-77);
+    function plot(px,pz,color,airport){
+      const dx=(px-x)*scale,dz=(z-pz)*scale,k=Math.max(1,Math.hypot(dx,dz)/74);
+      c.fillStyle=color;c.fillRect(dx/k-(airport?6:3),dz/k-2,airport?12:6,4);
+    }
+    if(air)fields.forEach((f,i)=>plot(f.x,f.z,i===destination?'#ffcb6a':'#adbbcb',true));
+    network?.peers.forEach(p=>plot(p.pose[0],p.pose[2],'#32ecff',false));
+    c.rotate(node.rotation.y);c.fillStyle='#62ffc5';c.beginPath();c.moveTo(0,-9);c.lineTo(6,7);c.lineTo(0,4);c.lineTo(-6,7);c.fill();c.restore();
+    if(air){
+      const nav=navigation(),warn=type==='plane'&&plane.stalled&&!crash.wrecked;
+      c.fillStyle=warn?'#ff7777':'#ffcb6a';
+      c.fillText(warn?'STALL · NOSE DOWN + ↑':'[N] '+nav.name+'  '+nav.course,100,198);
+      c.fillStyle='#eefaff';
+      c.fillText(nav.range+' · HDG '+String((Math.round(car.h*180/Math.PI)%360+360)%360).padStart(3,'0')+'°',100,215);
+    }
+  }
   function showMenu() {
+    disconnect();
     if (game.running) game.paused = true;
     for(const key in held)delete held[key];
     $('menu').style.display = 'flex';
@@ -3996,6 +4115,7 @@ body.pilot #bar{bottom:6px;left:50%;right:auto;transform:translateX(-50%);width:
       }
     }
     if(e.repeat)return;
+    if(e.code==='KeyN' && !game.paused && VEH[vehKind].flight)destination=(destination+1)%fields.length;
     if(e.code==='KeyX')toggleDeck();
     if(e.code==='KeyP'||e.code==='KeyJ')groundCommand(e.code);
     if(e.code==='KeyV' && vehKind==='heli' && game.running && !game.paused) cycleHeli();
@@ -4065,6 +4185,7 @@ body.pilot #bar{bottom:6px;left:50%;right:auto;transform:translateX(-50%);width:
     last = now;
     const t = now / 1000;
     if(game.running && !game.paused && room){
+      if(network)disconnect();
       carRoot.setEnabled(false);walkRoot.setEnabled(false);walkInside(dt);
     } else if (game.running && !game.paused) {
       waterTime += dt;
@@ -4109,6 +4230,8 @@ body.pilot #bar{bottom:6px;left:50%;right:auto;transform:translateX(-50%);width:
         $('btnPush').textContent=({gate:'Pushback · P',push:groundOps.paused?'Resume · P':'Pause · P',ready:'Taxi assist · J',taxi:'Manual · J'})[groundOps.stage];
       }
       if(deck)drawFlightDeck();
+      updateSession(now,dt);
+      if(flying)scene.fogDensity=WEATHERS[env.weather].fog/(1+Math.min(3,plane.y/120));
     }
     scene.render();
   });
