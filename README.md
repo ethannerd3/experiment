@@ -76,3 +76,23 @@ when you return. Leaving ends the current shift.
 The interior is a bundled copy of the full hospital from
 [ethannerd3/Resus at f1b0145](https://github.com/ethannerd3/Resus/tree/f1b014572ec027ae5a8e9b3b2b5a3339ec8c2349)
 using Experiment's local Babylon.js runtime. It loads only when you enter.
+
+## Advanced flight and camera
+
+Select a fixed-wing plane and choose **Advanced** under Flight controls.
+Standard remains the default. For a first test, choose Airborne, press **P**
+and **T**, then use the panel to select 150 kt, 1,200 ft and a new heading.
+
+- Up/Down or Shift/Ctrl change throttle. Release to keep the current setting.
+- Left and right brackets adjust nose-down and nose-up trim.
+- P controls autopilot in flight and still runs pushback at a gate.
+  AP follows HDG and FT. Steering, pitch, rudder or trim overrides it.
+- T toggles airspeed hold in Advanced. Manual throttle or braking overrides it.
+  Both systems disengage in a stall. Targets are limited by aircraft performance.
+- N selects the next airport. H copies its current bearing into HDG once.
+  You handle terrain clearance, approach and landing.
+
+Drag on the scene to orbit, or look around in the cockpit. Right-drag to pan,
+scroll to zoom and press 0 to recenter. Press M for an independent camera.
+Use I/K to move forward/back, J/L to strafe and U/O to rise/descend.
+Press M again to follow. The simulation continues while you move the camera.

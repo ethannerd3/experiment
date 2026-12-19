@@ -3,7 +3,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
-const {flightStep} = vm.runInNewContext(fs.readFileSync('flight.js','utf8')+';({flightStep})');
+const {flightStep,flightDirector,advancedInputs} = vm.runInNewContext(fs.readFileSync('flight.js','utf8')+';({flightStep,flightDirector,advancedInputs})');
 const neutral={power:0,elevator:0,bank:0,rudder:0,brake:false};
 const plane=()=>({y:180,vy:0,pitch:0,roll:0,gear:true,flaps:0});
 test('zero speed always drops, even on assisted final',()=>{
@@ -65,4 +65,29 @@ test('local tabs work without the broker and stay separated by world',async()=>{
     assert.equal(b.peers.size,1);
     assert.equal(c.peers.size,0);
   }finally{a.close();b.close();c.close();}
+});
+test('advanced flight captures all three targets across north and releases on manual input',()=>{
+  const p={...plane(),gear:false},c={v:65,h:350*Math.PI/180};
+  const d=Object.assign(flightDirector(p,c),{ap:true,at:true,speed:150,heading:20,altitude:1200});
+  for(let i=0;i<4050;i++){
+    const command=advancedInputs(d,p,c,neutral,1/90,'jet');
+    if(!i)assert.ok(command.bank>0);
+    flightStep(p,c,command,1/90,'jet');
+  }
+  assert.ok(Math.abs(c.h*180/Math.PI-380)<1);
+  assert.ok(Math.abs(c.v*1.94384-150)<1);
+  assert.ok(Math.abs(p.y*3.28084-1200)<5);
+  advancedInputs(d,p,c,{...neutral,bank:1},.01,'jet');
+  assert.ok(!d.ap && d.at);
+  advancedInputs(d,p,c,{...neutral,power:-1},.01,'jet');
+  assert.ok(!d.at);
+  const held=d.throttle;
+  advancedInputs(d,p,c,neutral,.01,'jet');
+  assert.equal(d.throttle,held);
+});
+test('a stall cuts advanced servos and gravity still acts',()=>{
+  const p={...plane(),stalled:true},c={v:0,h:0};
+  const d=Object.assign(flightDirector(p,c),{ap:true,at:true});
+  flightStep(p,c,advancedInputs(d,p,c,neutral,.01,'jet'),.01,'jet');
+  assert.ok(!d.ap && !d.at && p.vy<0 && p.stalled);
 });
