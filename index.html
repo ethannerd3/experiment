@@ -111,10 +111,23 @@ body.pilot #bar{bottom:6px;left:50%;right:auto;transform:translateX(-50%);width:
 }
 #radar{position:fixed;right:16px;top:16px;width:min(180px,24vw);pointer-events:none;border-radius:16px;border:1px solid #456173}
 #multi{accent-color:#38d7cf;width:auto}
+#hospital{margin:0;padding:0;border:0;width:100%;height:100%;max-width:none;max-height:none;color:#effaff;background:#071722}
+#hospital[open]{display:flex;flex-direction:column}
+#hospital header{display:flex;align-items:center;gap:12px;padding:6px 14px;border-bottom:1px solid #284354;font-size:13px}
+#hospital iframe{width:100%;flex:1;min-height:0;border:0}
+#leaveER{margin-left:auto}
+#startER,#findER{border-color:#f87291;color:#ffe8ef;background:#781c39}
+#startER{margin-top:12px;margin-right:8px}
+@media(max-width:720px){#hospital header span{display:none}}
 </style>
 </head>
 <body>
-<canvas id="c"></canvas>
+<canvas id="c" tabindex="-1"></canvas>
+<dialog id="hospital" aria-label="City hospital">
+  <header><strong>RESUS BAY 2</strong><span>Esc releases the mouse · City paused</span>
+    <button id="leaveER">End shift &amp; return to city</button>
+  </header>
+</dialog>
 
 <div id="deck" hidden><div id="deckNotice"></div><div id="dashboard"><canvas id="gauges" width="1000" height="226" aria-label="Flight instruments and airport map"></canvas></div></div>
 <div id="impact"></div>
@@ -133,6 +146,7 @@ body.pilot #bar{bottom:6px;left:50%;right:auto;transform:translateX(-50%);width:
 
 <div id="bar">
   <button id="btnMenu">Menu</button>
+  <button id="findER" hidden>Find ER</button>
   <button id="btnTime">Time: Day</button>
   <button id="btnWeather">Weather: Clear</button>
   <button id="btnDeck" hidden>Cockpit · X</button>
@@ -183,6 +197,7 @@ body.pilot #bar{bottom:6px;left:50%;right:auto;transform:translateX(-50%);width:
       </div>
     </div>
 
+    <button id="startER">✚ Start at ER</button><span class="dim small">Walk up to Emergency and press E to enter Resus Bay 2. Keyboard and mouse required.</span>
     <p id="railNote" class="dim" hidden>River Line · Five stations and a return journey. Stop within 9 m and press E to board. Get within 2 m for a streak bonus.</p>
     <p id="homeNote" class="dim" hidden>Look for a teal door and a gold porch light. Press E at the door to explore a house, then E to leave.</p>
     <div class="settings-grid">
@@ -860,6 +875,7 @@ body.pilot #bar{bottom:6px;left:50%;right:auto;transform:translateX(-50%);width:
     if(room)leaveHouse();
     standBridges.clear();groundOps=null;tug=null;
     fields.length=1;destination=0;
+    hospitals.length=0;guideER=false;$('findER').hidden=true;
     homes.length=0;service=null;platformCrowds.length=0;
     $('route').hidden=true;
     ai.forEach(a => a.root.dispose(false, false));
@@ -1849,6 +1865,7 @@ body.pilot #bar{bottom:6px;left:50%;right:auto;transform:translateX(-50%);width:
       }
       case 'hospital': {
         const h = 34;
+        emergencyEntrance(x,z+d/2,parent);
         box('hospital', w, h, d, x, h / 2, z, facadeMat('#e8eef5', w, h), parent);
         part('helipadBase', 14, 0.2, 14, x, h + 0.1, z, mat('#3f4a5a', 0.1), parent);
         const hm = mat('#ffffff', 0.1);
@@ -2553,7 +2570,8 @@ body.pilot #bar{bottom:6px;left:50%;right:auto;transform:translateX(-50%);width:
         const cx = (i - (N - 1) / 2) * P, cz = (j - (N - 1) / 2) * P;
         if (Math.abs(cx) < RIVER_HALF + BLOCK / 2) continue;      // river column
         if (inAirport(cx, cz) || Math.abs(cz-RUNWAY_Z)<65) continue;                           // airport zone
-        const kind = pickKind();
+        const selected = pickKind();
+        const kind = cx===-120 && cz===-24 ? 'hospital' : selected;
         if(game.mode==='rail' && Math.abs(cz-300)<36)continue;
         if (kind === 'gap') continue;
         if (kind === 'park') {
@@ -3256,6 +3274,97 @@ body.pilot #bar{bottom:6px;left:50%;right:auto;transform:translateX(-50%);width:
     }
   }
 
+  const hospitals=[];
+  let erSign, hospitalFrame=null, guideER=false;
+
+  function emergencyEntrance(x,z,parent){
+    hospitals.push({x,z});
+    const glass=mat('#143a50',0.8), red=emissiveMat('#de2045'), light=emissiveMat('#ebffff');
+    detail(x,1.75,z+0.08,12,3.5,0.15,glass);
+    for(const side of [-1,1]){
+      detail(x+side*1.18,1.5,z+0.18,2.26,3,0.09,mat('#42869b',0.8));
+      detail(x+side*1.18,1.22,z+0.25,2.26,0.12,0.06,light);
+      detail(x+side*4.8,1.7,z+0.18,0.24,3.4,0.12,red);
+    }
+    detail(x,3.6,z+1.7,13,0.35,3.5,red);
+    detail(x,3.38,z+2.9,11,0.08,0.25,light);
+    detail(x,0.14,z+1.7,5,0.06,3.4,mat('#596f80'));
+    // All entrances share the same illuminated fascia and texture.
+    if(!erSign){
+      const tex=new BABYLON.DynamicTexture('ER sign',{width:1024,height:160},scene,true);
+      const c=tex.getContext();
+      c.fillStyle='#bc153b';c.fillRect(0,0,1024,160);
+      c.fillStyle='white';c.fillRect(54,65,96,30);c.fillRect(87,32,30,96);
+      c.font='bold 104px Arial';c.textBaseline='middle';c.fillText('EMERGENCY',200,85);
+      tex.update();
+      erSign=new BABYLON.StandardMaterial('ER illuminated lettering',scene);
+      erSign.emissiveTexture=tex;erSign.disableLighting=true;
+    }
+    const sign=BABYLON.MeshBuilder.CreatePlane('Resus Bay 2',{width:12.8,height:2},scene);
+    sign.parent=parent;sign.rotation.y=Math.PI;sign.position.set(x,4.72,z+3.46);sign.material=erSign;
+    detail(x,12,z+0.22,6,1.7,0.35,red);
+    detail(x,12,z+0.22,1.7,6,0.35,red);
+  }
+
+  function nearestER(x,z){
+    let best=null, distance=Infinity;
+    for(const door of hospitals){
+      const d=Math.hypot(door.x-x,door.z+2-z);
+      if(d<distance){best=door;distance=d;}
+    }
+    return best;
+  }
+  function cityER(){
+    if(room || service || game.mode==='race' || !hospitals.length)return null;
+    const walk=player.mode==='walk';
+    if(!walk && (VEH[vehKind].flight || vehKind==='boat'))return null;
+    const actor=walk?player:car, door=nearestER(actor.x,actor.z);
+    const dx=door.x-actor.x, dz=door.z-actor.z;
+    const near=Math.abs(dx)<(walk?4:8) && dz<=0 && dz>=-(walk?6:12);
+    const bearing=Math.atan2(dx,dz+2)-actor.h;
+    const arrow=['↑','↗','→','↘','↓','↙','←','↖'][(Math.round(bearing*4/Math.PI)%8+8)%8];
+    return {near,ready:near&&(walk||Math.abs(car.v)<0.8),arrow,distance:Math.round(Math.hypot(dx,dz+2))};
+  }
+  function updateERGuide(){
+    const dest=cityER(),button=$('findER');
+    button.hidden=!dest;
+    if(!dest)return;
+    button.textContent=dest.ready?'Enter ER · E':dest.near?'Stop to enter ER':
+      guideER?'ER  '+dest.arrow+'  '+dest.distance+' m':'Find ER';
+    if(dest.near)$('flash').textContent=dest.ready?'E · Enter Resus Bay 2':'Stop at the emergency entrance';
+  }
+  function enterER(){
+    if(hospitalFrame || game.paused || !game.running || !cityER()?.ready)return;
+    game.paused=true;
+    player.speed=car.v=car.lat=0;
+    for(const key in held)delete held[key];
+    disconnect();
+    const frame=document.createElement('iframe');
+    hospitalFrame=frame;
+    frame.title='Resus Bay 2 hospital';
+    frame.src='hospital.html';
+    frame.onload=()=>{if(hospitalFrame===frame)frame.contentWindow.focus();};
+    $('hospital').appendChild(frame);
+    $('hospital').showModal();
+  }
+  function exitER(){
+    if(!hospitalFrame)return;
+    hospitalFrame.remove();
+    hospitalFrame=null;
+    $('hospital').close();
+    for(const key in held)delete held[key];
+    last=performance.now();
+    game.paused=false;
+    canvas.focus();
+    engine.resize();
+  }
+  $('hospital').addEventListener('cancel',e=>e.preventDefault());
+  $('leaveER').addEventListener('click',exitER);
+  $('findER').addEventListener('click',()=>{
+    if(cityER()?.ready)enterER();
+    else guideER=!guideER;
+  });
+
   const homes=[];
   let room=null;
   function nearbyHouse(){
@@ -3339,6 +3448,7 @@ body.pilot #bar{bottom:6px;left:50%;right:auto;transform:translateX(-50%);width:
     if(!game.running || game.paused)return;
     if(service)return boardTrain();
     if(room)return leaveHouse();
+    if(cityER()?.ready)return enterER();
     const home=nearbyHouse();
     if(home)return visitHouse(home);
     if(game.mode==='walk') enterNearestVehicle();
@@ -3748,9 +3858,9 @@ body.pilot #bar{bottom:6px;left:50%;right:auto;transform:translateX(-50%);width:
   }
 
   // ---------- start / menu ----------
-  async function startGame() {
+  async function startGame(atER=false) {
     const btn = $('start');
-    btn.disabled = true;
+    btn.disabled = $('startER').disabled = true;
     setMsg('Preparing…');
     try {
       if(game.mode==='rail'){
@@ -3843,6 +3953,11 @@ body.pilot #bar{bottom:6px;left:50%;right:auto;transform:translateX(-50%);width:
           const closest=homes.reduce((a,b)=>Math.hypot(a.x+96,a.door)<Math.hypot(b.x+96,b.door)?a:b);
           spawn=[closest.x,closest.door+2.15,Math.PI];
         }
+        if(atER){
+          const door=nearestER(-96,0);
+          spawn=[door.x,door.z+4,Math.PI];
+          guideER=true;
+        }
         worldSpawn = [spawn[0], spawn[1],spawn[2]];
         resetRace();
         placeCar(spawn[0], spawn[1], spawn[2]);
@@ -3872,7 +3987,7 @@ body.pilot #bar{bottom:6px;left:50%;right:auto;transform:translateX(-50%);width:
     } catch (e) {
       setMsg('Could not start: ' + e.message);
     } finally {
-      btn.disabled = false;
+      btn.disabled = $('startER').disabled = false;
       $('resume').style.display = game.running ? 'block' : 'none';
     }
   }
@@ -4086,7 +4201,16 @@ body.pilot #bar{bottom:6px;left:50%;right:auto;transform:translateX(-50%);width:
     if (f) { game.carSource = f; game.carChoice = 'obj'; syncCarButtons(); }
   });
   $('flip').addEventListener('change', e => { game.flip = e.target.checked; });
-  $('start').addEventListener('click', startGame);
+  $('start').addEventListener('click',()=>startGame());
+  $('startER').addEventListener('click',()=>{
+    game.mode='walk';game.cam='chase';game.carChoice='ambulance';
+    if(['osm','esri','urban'].includes(game.world))game.world='toronto';
+    for(const key of ['mode','world','carChoice','cam']){
+      document.querySelectorAll('[data-key="'+key+'"] button').forEach(b=>b.classList.toggle('on',b.dataset.v===game[key]));
+    }
+    refreshMenu();
+    startGame(true);
+  });
   $('resume').addEventListener('click', hideMenu);
   $('btnMenu').addEventListener('click', showMenu);
   $('btnProp').addEventListener('click', dropProp);
@@ -4107,7 +4231,7 @@ body.pilot #bar{bottom:6px;left:50%;right:auto;transform:translateX(-50%);width:
   }
 
   addEventListener('keydown', e => {
-    if (e.target.matches && e.target.matches('input')) return;
+    if (hospitalFrame || (e.target.matches && e.target.matches('input'))) return;
     if (KEYS.has(e.code)) {
       if ((game.running && !game.paused) || !(e.target.matches && e.target.matches('button') && e.code === 'Space')) {
         held[e.code] = true;
@@ -4184,7 +4308,9 @@ body.pilot #bar{bottom:6px;left:50%;right:auto;transform:translateX(-50%);width:
     const dt = Math.min(0.05, (now - last) / 1000);
     last = now;
     const t = now / 1000;
+    if(hospitalFrame)return;
     if(game.running && !game.paused && room){
+      $('findER').hidden=true;
       if(network)disconnect();
       carRoot.setEnabled(false);walkRoot.setEnabled(false);walkInside(dt);
     } else if (game.running && !game.paused) {
@@ -4220,6 +4346,7 @@ body.pilot #bar{bottom:6px;left:50%;right:auto;transform:translateX(-50%);width:
       if (rotor && !rotor.isDisposed()) rotor.rotation.y += dt * 40;
       for (const g of gearMeshes) if (!g.isDisposed()) g.setEnabled(isPlaneVehicle() && plane.gear);
       if(service)railHUD();else updateHUD(t);
+      updateERGuide();
       const deck=inFlightDeck();
       $('deck').hidden=!deck;
       document.body.classList.toggle('pilot',deck);

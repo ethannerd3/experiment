@@ -59,3 +59,20 @@ or unavailable, play continues locally. Online indicates a confirmed broker
 subscription. No server code or build step is needed on GitHub Pages.
 
 Run the regression tests with Node.js 22+ using `node --test tests/simulation.cjs`.
+
+## Resus Bay 2
+
+Choose **Start at ER** to start on foot beside an ambulance outside Emergency.
+On a regular city trip use **Find ER** to show a relative bearing and straight-line
+distance to the nearest entrance. Press **E** on the pavement by the red sign
+or after stopping a road vehicle in front of it. The shortcut uses Toronto
+when a special map is selected.
+
+Choose a difficulty and click **Start shift** with a keyboard and mouse.
+Press **Esc** to release the mouse, then **End shift & return to city** to
+close the single-player shift. The city stays paused and reconnects to traffic
+when you return. Leaving ends the current shift.
+
+The interior is a bundled copy of the full hospital from
+[ethannerd3/Resus at f1b0145](https://github.com/ethannerd3/Resus/tree/f1b014572ec027ae5a8e9b3b2b5a3339ec8c2349)
+using Experiment's local Babylon.js runtime. It loads only when you enter.
