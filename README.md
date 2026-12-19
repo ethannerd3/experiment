@@ -58,7 +58,7 @@ Auto multiplayer before starting to disable networking. If the relay is blocked
 or unavailable, play continues locally. Online indicates a confirmed broker
 subscription. No server code or build step is needed on GitHub Pages.
 
-Run the regression tests with Node.js 22+ using `node --test tests/simulation.cjs`.
+Run the regression tests with Node.js 22+ using `node --test tests/*.cjs`.
 
 ## Resus Bay 2
 
@@ -69,11 +69,12 @@ or after stopping a road vehicle in front of it. The shortcut uses Toronto
 when a special map is selected.
 
 Choose a difficulty and click **Start shift** with a keyboard and mouse.
-Press **Esc** to release the mouse, then **End shift & return to city** to
-close the single-player shift. The city stays paused and reconnects to traffic
-when you return. Leaving ends the current shift.
+The lobby and waiting room overlook your current street. Walk through the
+sliding doors marked **EXIT / BABYLON DRIVE** to finish your shift and return
+on foot. You can also press **Esc** and click **End shift & return to city**.
+Local traffic continues outside. Multiplayer reconnects when you leave.
 
-The interior is a bundled copy of the full hospital from
+The interior is adapted from a bundled copy of the full hospital from
 [ethannerd3/Resus at f1b0145](https://github.com/ethannerd3/Resus/tree/f1b014572ec027ae5a8e9b3b2b5a3339ec8c2349)
 using Experiment's local Babylon.js runtime. It loads only when you enter.
 
@@ -96,3 +97,23 @@ Drag on the scene to orbit, or look around in the cockpit. Right-drag to pan,
 scroll to zoom and press 0 to recenter. Press M for an independent camera.
 Use I/K to move forward/back, J/L to strafe and U/O to rise/descend.
 Press M again to follow. The simulation continues while you move the camera.
+
+
+## Arcade
+
+Across from the main ER in each generated city, look for the cyan Arcade sign.
+Use **Start at Arcade** to spawn at the door, or **Find Arcade** for a bearing
+and distance. Press E outside to enter. Inside, use W/S to walk, A/D to turn,
+and Z/X to sidestep. Walk up to a machine and press E, click the cabinet, or
+press its number. Choose Start game or press Space.
+
+| Cabinet | Game | Controls |
+| --- | --- | --- |
+| 1 | Night Shift | Steer around traffic with A/D or the pointer |
+| 2 | Sky Thread | Hold Space or press the screen to climb through gates |
+| 3 | Pulse Grid | Click glowing targets before they fade |
+| 4 | Orbit Haul | Collect crystals and dodge mines with A/D or the pointer |
+| 5 | Prism Break | Move the paddle with A/D or the pointer |
+
+High scores save in this browser when storage is available. Esc closes a game.
+Walk out the marked exit, press Esc in the hall or use **Exit to city** to return.

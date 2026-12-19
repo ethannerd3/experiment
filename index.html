@@ -131,16 +131,39 @@ body.pilot #bar{bottom:6px;left:50%;right:auto;transform:translateX(-50%);width:
 body.pilot #fc{top:60px;left:50%}
 @media(max-width:1050px){body:has(#fc:not([hidden])):not(.pilot) #hud{top:94px}#fc{left:50%;top:6px}body:has(#fc:not([hidden])) #radar{top:94px}}
 @media(max-width:460px){#fc{padding:5px}#dials,#dials div{gap:2px}#fc button{padding:4px}#fc progress{display:none}#fc output{font-size:12px;min-width:25px}}
+#hospital,#hospital::backdrop{background:transparent}
+#hospital header{background:#071722}
+body.insideER #hud,body.insideER #bar,body.insideER #touchControls,body.insideArcade #hud,body.insideArcade #bar{display:none}
+body.insideER #c{position:fixed;bottom:0}
+#startArcade,#findArcade,#arcExit{background:#32225e;border-color:#bd97ff;color:#efe7ff}
+#arcadeHelp{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);width:max-content;max-width:95vw;background:#080a22ef;border:1px solid #6446aa;border-radius:16px;padding:12px 18px;text-align:center}
+#arcPrompt{display:block;color:#65f7fc;margin-bottom:6px}
+#cabinet{color:white;background:#090d21;padding:16px;width:min(700px,95vw);border:2px solid var(--glow);border-radius:16px;box-shadow:0 0 42px #000c}
+#cabinet::backdrop{background:#030319da;backdrop-filter:blur(5px)}
+#cabinet header,#cabinet footer{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+#cabinet header{color:var(--glow);font:bold 15px monospace;white-space:pre}
+#cabinet main{position:relative;margin:12px 0}
+#gameScreen{width:100%;display:block;outline:none;touch-action:none;border:1px solid #363955}
+#cabStart{position:absolute;top:66%;left:50%;transform:translateX(-50%);background:var(--glow);color:#0b0d26;font-weight:800}
+#cabHelp{font-size:13px;color:#c7d6ee}
 </style>
 </head>
 <body>
 <canvas id="c" tabindex="-1"></canvas>
 <dialog id="hospital" aria-label="City hospital">
-  <header><strong>RESUS BAY 2</strong><span>Esc releases the mouse · City paused</span>
+  <header><strong>RESUS BAY 2</strong><span>Walk out through EXIT to return to the city · Esc releases the mouse</span>
     <button id="leaveER">End shift &amp; return to city</button>
   </header>
 </dialog>
 
+<div id="arcadeHelp" hidden><strong id="arcPrompt">Choose a cabinet</strong>
+  W/S walk · A/D turn · Z/X sidestep <button id="arcExit">Exit to city</button>
+</div>
+<dialog id="cabinet" aria-label="Arcade game">
+  <header><strong id="cabName"></strong><span id="cabScore"></span></header>
+  <main><canvas id="gameScreen" width="640" height="400" tabindex="0"></canvas><button id="cabStart">Start game</button></main>
+  <footer><span id="cabHelp"></span><button id="cabBack">Back to Arcade</button></footer>
+</dialog>
 <div id="deck" hidden><div id="deckNotice"></div><div id="dashboard"><canvas id="gauges" width="1000" height="226" aria-label="Flight instruments and airport map"></canvas></div></div>
 <div id="impact"></div>
 <canvas id="radar" width="200" height="224" hidden aria-label="Traffic and airport radar"></canvas>
@@ -166,6 +189,7 @@ body.pilot #fc{top:60px;left:50%}
   <button id="btnMenu">Menu</button>
   <button id="moveCam" hidden>Move camera · M</button>
   <button id="resetCam" hidden title="Reset camera · 0">Recenter</button>
+  <button id="findArcade" hidden>Find Arcade</button>
   <button id="findER" hidden>Find ER</button>
   <button id="btnTime">Time: Day</button>
   <button id="btnWeather">Weather: Clear</button>
@@ -217,6 +241,7 @@ body.pilot #fc{top:60px;left:50%}
       </div>
     </div>
 
+    <button id="startArcade">Start at Arcade</button>
     <button id="startER">✚ Start at ER</button><span class="dim small">Walk up to Emergency and press E to enter Resus Bay 2. Keyboard and mouse required.</span>
     <p id="railNote" class="dim" hidden>River Line · Five stations and a return journey. Stop within 9 m and press E to board. Get within 2 m for a streak bonus.</p>
     <p id="homeNote" class="dim" hidden>Look for a teal door and a gold porch light. Press E at the door to explore a house, then E to leave.</p>
@@ -331,6 +356,7 @@ body.pilot #fc{top:60px;left:50%}
   </div>
 </div>
 
+<script src="arcade.js"></script>
 <script src="flight.js"></script>
 <script src="traffic.js"></script>
 <script>
@@ -901,6 +927,7 @@ body.pilot #fc{top:60px;left:50%}
     if(room)leaveHouse();
     standBridges.clear();groundOps=null;tug=null;
     fields.length=1;destination=0;
+    hasArcade=guideArcade=false;$('findArcade').hidden=true;
     hospitals.length=0;guideER=false;$('findER').hidden=true;
     homes.length=0;service=null;platformCrowds.length=0;
     $('route').hidden=true;
@@ -2727,6 +2754,7 @@ body.pilot #fc{top:60px;left:50%}
         if (Math.abs(cx) < RIVER_HALF + BLOCK / 2) continue;      // river column
         if (inAirport(cx, cz) || Math.abs(cz-RUNWAY_Z)<65) continue;                           // airport zone
         const selected = pickKind();
+        if(cx===-120 && cz===24){buildArcade();continue;}
         const kind = cx===-120 && cz===-24 ? 'hospital' : selected;
         if(game.mode==='rail' && Math.abs(cz-300)<36)continue;
         if (kind === 'gap') continue;
@@ -2917,7 +2945,7 @@ body.pilot #fc{top:60px;left:50%}
         t.root.rotation.y = p.h;
       }
       // traffic pushes the player's vehicle aside
-      if (player.mode === 'vehicle' && !isPlaneVehicle() && vehKind !== 'heli' && vehKind !== 'boat') {
+      if (!hospitalFrame && player.mode === 'vehicle' && !isPlaneVehicle() && vehKind !== 'heli' && vehKind !== 'boat') {
         const dx = car.x - t.root.position.x, dz = car.z - t.root.position.z;
         const d = Math.hypot(dx, dz);
         const gap=t.kind==='downtown'?2.28:3;
@@ -3436,6 +3464,174 @@ body.pilot #fc{top:60px;left:50%}
     }
   }
 
+  const arcadeDoor={x:-120,z:8};
+  let hasArcade=false,guideArcade=false;
+  function marquee(root,text,x,y,z,w,h,color,reverse=false){
+    const tex=new BABYLON.DynamicTexture('marquee',{width:768,height:192},scene,false);
+    const c=tex.getContext();
+    c.fillStyle='#0b102a';c.fillRect(0,0,768,192);
+    c.strokeStyle=color;c.lineWidth=10;c.strokeRect(6,6,756,180);
+    c.fillStyle=color;c.textAlign='center';c.textBaseline='middle';c.font='900 98px monospace';
+    c.fillText(text,384,100,702);
+    if(text.endsWith('/ PLAY')){
+      const id=Number(text.slice(0,2))-1;
+      c.fillStyle='#0a1024';c.fillRect(6,6,756,180);
+      c.fillStyle=color;
+      for(let i=0;i<30;i++)c.fillRect(20+(i*139)%720,10+i*23%118,3,2);
+      c.save();c.translate(384,72);c.scale(2.35,1);
+      if(id===0){
+        for(const side of [-1,1]){
+          c.beginPath();c.moveTo(side*21,-54);c.lineTo(side*81,56);c.lineTo(side*74,56);c.fill();
+        }
+        c.fillRect(-15,-9,30,56);c.fillStyle='#101b35';c.fillRect(-10,2,20,14);
+      }else if(id===1){
+        c.beginPath();c.moveTo(70,0);c.lineTo(-56,-46);c.lineTo(-22,0);c.lineTo(-56,46);c.fill();
+      }else if(id===2){
+        c.strokeStyle=color;c.lineWidth=6;
+        for(const r of [12,28,46]){c.beginPath();c.arc(0,0,r,0,TAU);c.stroke();}
+      }else if(id===3){
+        c.rotate(.785);c.fillRect(-32,-32,64,64);c.fillStyle='#1e755c';c.fillRect(-17,-17,34,34);
+      }else{
+        for(let r=0;r<3;r++)for(let col=0;col<7;col++)c.fillRect(-77+22*col,-47+15*r,19,11);
+        c.fillRect(-28,39,56,6);c.fillRect(11,16,7,7);
+      }
+      c.restore();c.font='bold 38px monospace';c.fillText(text,384,157);
+    }
+    tex.update();
+    const m=new BABYLON.StandardMaterial('marquee',scene);
+    m.emissiveTexture=tex;m.disableLighting=true;
+    const board=BABYLON.MeshBuilder.CreatePlane(text,{width:w,height:h},scene);
+    board.material=m;board.parent=root;board.position.set(x,y,z);
+    if(reverse)board.rotation.y=Math.PI;
+    board.onDisposeObservable.add(()=>{tex.dispose();m.dispose();});
+    return board;
+  }
+  function buildArcade(){
+    hasArcade=true;
+    const {x,z}=arcadeDoor;
+    box('Arcade',32,9,32,x,4.5,z+16,mat('#1b1d40'),world);
+    addBuildingCollider(x,z+16,32,32,9);
+    marquee(world,'A R C A D E',x,5.65,z-.3,15,3.5,'#64fbff');
+    detail(x,1.75,z-.1,5,3.5,.18,mat('#37457e'));
+    for(const side of [-1,1]){
+      for(let j=0;j<4;j++)detail(x+side*(8+j*1.6),4,z-.14,.43,7-j,.2,emissiveMat(cabinets[j][1]));
+      detail(x+side*2.5,1.8,z-.26,.2,3.6,.1,emissiveMat('#ff66ba'));
+    }
+    detail(x,3.55,z-.3,5.2,.2,.2,emissiveMat('#ff66ba'));
+    detail(x,1.75,z-.22,.1,3.5,.06,emissiveMat('#62eeff'));
+  }
+  function arcadeAccess(){
+    if(!hasArcade||room||service||game.mode==='race'||VEH[vehKind].flight||vehKind==='boat')return null;
+    const a=player.mode==='walk'?player:car;
+    const dx=arcadeDoor.x-a.x,dz=arcadeDoor.z-a.z;
+    const near=dz>=0&&dz<=(a===player?6:7.99)&&Math.abs(dx)<(a===player?4:8);
+    const arrow=['↑','↗','→','↘','↓','↙','←','↖'][(Math.round((Math.atan2(dx,dz)-a.h)*4/Math.PI)%8+8)%8];
+    return {near,ready:near&&(a===player||Math.abs(car.v)<.8),hint:arrow+' '+Math.round(Math.hypot(dx,dz))+' m'};
+  }
+  function guideGames(){
+    const a=arcadeAccess(),b=$('findArcade');
+    b.hidden=!a;
+    if(!a)return;
+    b.textContent=a.ready?'Enter Arcade · E':guideArcade?'Arcade '+a.hint:'Find Arcade';
+    if(a.near)$('flash').textContent=a.ready?'E · Enter Arcade':'Stop to enter Arcade';
+  }
+  $('findArcade').onclick=()=>{
+    if(arcadeAccess()?.ready)visitArcade();else guideArcade=!guideArcade;
+  };
+  function visitArcade(){
+    if(game.paused||!arcadeAccess()?.ready)return;
+    const root=new BABYLON.TransformNode('Arcade hall',scene);
+    root.position.y=-60;
+    const light=new BABYLON.PointLight('Neon',new V3(0,-56,0),scene);
+    light.diffuse=C3(.58,.64,1);light.intensity=1.6;light.range=20;
+    room={arcade:true,root,light,selected:-1};
+    world.setEnabled(false);rain.stop();disconnect();centerView();
+    car.v=car.lat=0;player.speed=player.x=player.h=0;player.z=-3.7;
+    const block=(w,h,d,x,y,z,color,lit=false)=>part('Arcade',w,h,d,x,y,z,lit?emissiveMat(color):mat(color,.4),root);
+    block(18,.2,12,0,-.1,0,'#1e183a');block(18,.2,12,0,5,0,'#100d26');
+    for(let i=-8;i<=8;i++)block(.018,.01,12,i,.01,0,'#574085',true);
+    for(let i=-5;i<=5;i++)block(18,.01,.018,0,.01,i,'#574085',true);
+    for(const side of [-1,1]){
+      block(.2,5,12,9*side,2.5,0,'#16152f');
+      block(18,5,.2,0,2.5,6*side,'#191735');
+      for(const h of [.25,3.5,4.3])block(.06,.06,12,8.87*side,h,0,'#f152bf',true);
+      block(18,.06,.06,0,.25,5.87*side,'#52c9ff',true);
+      block(.14,3,.12,1.6*side,1.5,-5.8,'#38d7e5',true);
+    }
+    marquee(root,'ARCADE  /  05 GAMES',0,3.95,5.8,8,1.1,'#ff75cd');
+    marquee(root,'EXIT TO CITY',0,3.3,-5.8,4,.8,'#84fdeb',true);
+    cabinets.forEach(([title,color],i)=>{
+      const x=(i-2)*3.1,base=root.getChildren().length;
+      block(2.3,2.9,1.65,x,1.45,4.6,'#11152b');
+      block(2.45,.18,.68,x,1,3.5,'#31314c');
+      block(2.4,.54,1.95,x,2.85,4.45,'#22244c');
+      for(const side of [-1,1])block(.065,3,.09,x+side*1.11,1.51,3.74,color,true);
+      block(.1,.32,.1,x-.65,1.21,3.42,'#a2aac9');
+      block(.21,.18,.21,x-.65,1.4,3.42,color,true);
+      for(let j=0;j<3;j++)block(.16,.09,.16,x+.24+j*.26,1.12,3.39,j===1?'#fffafa':color,true);
+      marquee(root,title,x,2.85,3.46,2.34,.54,color);
+      marquee(root,'0'+(i+1)+' / PLAY',x,1.94,3.73,2,1.24,color);
+      for(const part of root.getChildren().slice(base))part.metadata={cabinet:i};
+    });
+    document.body.classList.add('insideArcade');
+    $('arcadeHelp').hidden=false;
+    for(const k in held)delete held[k];
+  }
+  function playGame(i){
+    if(!room?.arcade||game.paused||$('cabinet').open||!cabinets[i])return;
+    for(const k in held)delete held[k];
+    cabinetSession(i);
+  }
+  $('cabBack').onclick=()=>$('cabinet').close();
+  $('arcExit').onclick=()=>leaveHouse();
+  canvas.addEventListener('click',e=>{
+    if(!room?.arcade||game.paused)return;
+    const hit=scene.pick(e.clientX,e.clientY);
+    if(hit?.pickedMesh)playGame(hit.pickedMesh.metadata?.cabinet);
+  });
+  function walkArcade(dt){
+    if($('cabinet').open)return;
+    player.h+=steering()*2.25*dt;
+    const f=throttle()*dt*4,side=(Number(!!held.KeyX)-Number(!!held.KeyZ))*dt*4;
+    player.x=clamp(player.x+Math.sin(player.h)*f+Math.cos(player.h)*side,-8.25,8.25);
+    player.z=clamp(player.z+Math.cos(player.h)*f-Math.sin(player.h)*side,-5.25,2.35);
+    if(player.z<=-5.1&&Math.abs(player.x)<1.6)return leaveHouse();
+    cam.position.set(player.x,-58.32,player.z);
+    cam.rotation.set(.02,player.h,0);cam.fov=1.12;
+    let selected=-1,closest=3.1;
+    cabinets.forEach((_,i)=>{
+      const dx=(i-2)*3.1-player.x,dz=3.6-player.z,d=Math.hypot(dx,dz);
+      if(d<closest && (dx*Math.sin(player.h)+dz*Math.cos(player.h))/d>.6){selected=i;closest=d;}
+    });
+    room.selected=selected;
+    $('arcPrompt').textContent=selected<0?'Click a cabinet or press 1–5':'E · Play '+cabinets[selected][0];
+  }
+
+  let streetDoor=null,streetPose=null,streetTime=0;
+  function showStreet(now){
+    if(!streetPose || now-streetTime<40)return;
+    // Skip the second render when the player is deep inside another wing.
+    if(streetPose.z>2 && Math.cos(streetPose.yaw)>.7)return;
+    const {x,y,z,yaw,pitch,fov}=streetPose;
+    const elapsed=Math.min(.1,(now-streetTime)/1000);
+    streetTime=now;
+    // Hospital -Z is city +Z. Match eye and projection behind the glazing.
+    cam.position.set(streetDoor.x-x,y,streetDoor.z-(z+13));
+    cam.rotation.set(pitch,yaw+Math.PI,0);cam.fov=fov;
+    if(hospitalFrame.clientHeight>0 && canvas.clientHeight!==hospitalFrame.clientHeight){
+      canvas.style.height=hospitalFrame.clientHeight+'px';engine.resize();
+    }
+    updatePedestrians(elapsed,now/1000);updateTraffic(elapsed);updateSignals(now/1000);
+    scene.render();
+  }
+  function returnToStreet(door,side,offset=0){
+    if(game.mode==='open')game.mode=game.activeMode='walk';
+    player.mode='walk';player.x=door.x+offset;player.z=door.z+side*2;
+    player.h=side===1?0:Math.PI;player.speed=0;
+    cam.position.set(player.x,1.7,player.z);cam.rotation.set(0,player.h,0);cam.fov=.95;
+    centerView();
+    for(const k in held)delete held[k];
+  }
   const hospitals=[];
   let erSign, hospitalFrame=null, guideER=false;
 
@@ -3482,7 +3678,7 @@ body.pilot #fc{top:60px;left:50%}
     if(!walk && (VEH[vehKind].flight || vehKind==='boat'))return null;
     const actor=walk?player:car, door=nearestER(actor.x,actor.z);
     const dx=door.x-actor.x, dz=door.z-actor.z;
-    const near=Math.abs(dx)<(walk?4:8) && dz<=0 && dz>=-(walk?6:12);
+    const near=Math.abs(dx)<(walk?4:8) && dz<=0 && dz>=-(walk?6:door.x===arcadeDoor.x&&door.z===-8?8:12);
     const bearing=Math.atan2(dx,dz+2)-actor.h;
     const arrow=['↑','↗','→','↘','↓','↙','←','↖'][(Math.round(bearing*4/Math.PI)%8+8)%8];
     return {near,ready:near&&(walk||Math.abs(car.v)<0.8),arrow,distance:Math.round(Math.hypot(dx,dz+2))};
@@ -3503,14 +3699,33 @@ body.pilot #fc{top:60px;left:50%}
     disconnect();
     const frame=document.createElement('iframe');
     hospitalFrame=frame;
+    const a=player.mode==='walk'?player:car;
+    streetDoor=nearestER(a.x,a.z);
+    streetPose=null;
+    walkRoot.setEnabled(false);
+    document.body.classList.add('insideER');
+    scene.clipPlane=new BABYLON.Plane(0,0,-1,streetDoor.z+.31);
+    frame.cityView={
+      look(x,y,z,yaw,pitch,fov){
+        if(hospitalFrame===frame)streetPose={x,y,z,yaw,pitch,fov};
+      },
+      leave(x){
+        requestAnimationFrame(()=>{if(hospitalFrame===frame)exitER(-x);});
+      }
+    };
     frame.title='Resus Bay 2 hospital';
     frame.src='hospital.html';
     frame.onload=()=>{if(hospitalFrame===frame)frame.contentWindow.focus();};
     $('hospital').appendChild(frame);
     $('hospital').showModal();
   }
-  function exitER(){
+  function exitER(offset=0){
     if(!hospitalFrame)return;
+    scene.clipPlane=null;
+    document.body.classList.remove('insideER');
+    canvas.style.height='';
+    returnToStreet(streetDoor,1,typeof offset==='number'?offset:0);
+    streetDoor=streetPose=null;
     hospitalFrame.remove();
     hospitalFrame=null;
     $('hospital').close();
@@ -3535,6 +3750,14 @@ body.pilot #fc{top:60px;left:50%}
   }
   function leaveHouse(){
     if(!room)return;
+    if(room.arcade){
+      room.light.dispose();room.root.dispose();room=null;
+      document.body.classList.remove('insideArcade');
+      $('arcadeHelp').hidden=true;
+      world.setEnabled(true);applyEnv();
+      returnToStreet(arcadeDoor,-1);
+      return;
+    }
     const {home,root,light}=room;
     light.dispose();root.dispose();room=null;
     world.setEnabled(true);
@@ -3609,7 +3832,13 @@ body.pilot #fc{top:60px;left:50%}
   function interact(){
     if(!game.running || game.paused)return;
     if(service)return boardTrain();
+    if(room?.arcade){
+      if(room.selected>=0)playGame(room.selected);
+      else if(player.z<-3&&Math.abs(player.x)<1.6)leaveHouse();
+      return;
+    }
     if(room)return leaveHouse();
+    if(arcadeAccess()?.ready)return visitArcade();
     if(cityER()?.ready)return enterER();
     const home=nearbyHouse();
     if(home)return visitHouse(home);
@@ -3895,7 +4124,14 @@ body.pilot #fc{top:60px;left:50%}
         rainNode.position.set(activeX, 0, activeZ);
         return;
       }
-      const desired = new V3(activeX - fx * 7, 5.2 + Math.sin(player.bob) * 0.04, activeZ - fz * 7);
+      // Keep the follow camera out of the wall when leaving a doorway.
+      let distance=7;
+      for(const b of colliders){
+        if(b.kind!=='building'||b.top<2||b.bottom>2)continue;
+        while(distance>0.5 && activeX-fx*distance>b.minX-.3 && activeX-fx*distance<b.maxX+.3 &&
+          activeZ-fz*distance>b.minZ-.3 && activeZ-fz*distance<b.maxZ+.3)distance-=.5;
+      }
+      const desired = new V3(activeX-fx*distance, 1.95+distance*.465+Math.sin(player.bob)*.04,activeZ-fz*distance);
       const target = new V3(activeX + fx * 2, 1.45, activeZ + fz * 2);
       const k = 1 - Math.exp(-8 * dt);
       cam.position = V3.Lerp(cam.position, desired, k);
@@ -4033,7 +4269,7 @@ body.pilot #fc{top:60px;left:50%}
   // ---------- start / menu ----------
   async function startGame(atER=false) {
     const btn = $('start');
-    btn.disabled = $('startER').disabled = true;
+    btn.disabled = $('startArcade').disabled = $('startER').disabled = true;
     setMsg('Preparing…');
     try {
       if(game.mode==='rail'){
@@ -4126,7 +4362,9 @@ body.pilot #fc{top:60px;left:50%}
           const closest=homes.reduce((a,b)=>Math.hypot(a.x+96,a.door)<Math.hypot(b.x+96,b.door)?a:b);
           spawn=[closest.x,closest.door+2.15,Math.PI];
         }
-        if(atER){
+        if(atER==='arcade'){
+          spawn=[arcadeDoor.x,arcadeDoor.z-4,0];guideArcade=true;
+        }else if(atER){
           const door=nearestER(-96,0);
           spawn=[door.x,door.z+4,Math.PI];
           guideER=true;
@@ -4160,7 +4398,7 @@ body.pilot #fc{top:60px;left:50%}
     } catch (e) {
       setMsg('Could not start: ' + e.message);
     } finally {
-      btn.disabled = $('startER').disabled = false;
+      btn.disabled = $('startArcade').disabled = $('startER').disabled = false;
       $('resume').style.display = game.running ? 'block' : 'none';
     }
   }
@@ -4376,15 +4614,17 @@ body.pilot #fc{top:60px;left:50%}
   });
   $('flip').addEventListener('change', e => { game.flip = e.target.checked; });
   $('start').addEventListener('click',()=>startGame());
-  $('startER').addEventListener('click',()=>{
-    game.mode='walk';game.cam='chase';game.carChoice='ambulance';
+  $('startArcade').onclick=()=>startOutside('arcade');
+  $('startER').onclick=()=>startOutside('er');
+  function startOutside(place){
+    game.mode='walk';game.cam='chase';game.carChoice=place==='er'?'ambulance':'car';
     if(['osm','esri','urban'].includes(game.world))game.world='toronto';
     for(const key of ['mode','world','carChoice','cam']){
       document.querySelectorAll('[data-key="'+key+'"] button').forEach(b=>b.classList.toggle('on',b.dataset.v===game[key]));
     }
     refreshMenu();
-    startGame(true);
-  });
+    startGame(place);
+  }
   $('resume').addEventListener('click', hideMenu);
   $('btnMenu').addEventListener('click', showMenu);
   $('btnProp').addEventListener('click', dropProp);
@@ -4405,6 +4645,13 @@ body.pilot #fc{top:60px;left:50%}
   }
 
   addEventListener('keydown', e => {
+    if($('cabinet').open)return;
+    if(room?.arcade&&!game.paused){
+      if(e.code==='KeyC'||e.code==='KeyR'||e.code==='KeyT'||e.code==='KeyY')return;
+      if(e.code==='Escape'){leaveHouse();return;}
+      if(/^Digit[1-5]$/.test(e.code)){playGame(+e.code.slice(-1)-1);return;}
+      if(e.code==='KeyZ'||e.code==='KeyX'){held[e.code]=true;return;}
+    }
     if (hospitalFrame || (e.target.matches && e.target.matches('input'))) return;
     if(cameraAvailable()){
       if(e.code==='KeyM'||e.code==='Digit0'){
@@ -4507,12 +4754,13 @@ body.pilot #fc{top:60px;left:50%}
     const dt = Math.min(0.05, (now - last) / 1000);
     last = now;
     const t = now / 1000;
-    if(hospitalFrame)return;
+    if(hospitalFrame){showStreet(now);return;}
+    if($('cabinet').open)return;
     $('moveCam').hidden=$('resetCam').hidden=!cameraAvailable();
     if(game.running && !game.paused && room){
-      $('findER').hidden=true;
+      $('findArcade').hidden=$('findER').hidden=true;
       if(network)disconnect();
-      carRoot.setEnabled(false);walkRoot.setEnabled(false);walkInside(dt);
+      carRoot.setEnabled(false);walkRoot.setEnabled(false);if(room.arcade)walkArcade(dt);else walkInside(dt);
     } else if (game.running && !game.paused) {
       waterTime += dt;
       updateRiver();
@@ -4546,7 +4794,7 @@ body.pilot #fc{top:60px;left:50%}
       if (rotor && !rotor.isDisposed()) rotor.rotation.y += dt * 40;
       for (const g of gearMeshes) if (!g.isDisposed()) g.setEnabled(isPlaneVehicle() && plane.gear);
       if(service)railHUD();else updateHUD(t);
-      updateERGuide();
+      updateERGuide();guideGames();
       refreshDirector();
       const deck=inFlightDeck();
       $('deck').hidden=!deck;

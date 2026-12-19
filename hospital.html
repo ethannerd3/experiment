@@ -138,6 +138,11 @@ table.ub{width:100%;border-collapse:collapse;font-size:12px;margin-bottom:10px}t
 (function(){
 'use strict';
 const B=window.BABYLON;
+// Only the embedded department has a Babylon Drive street behind the canvas.
+const street=window.frameElement?.cityView;
+if(street){
+  document.documentElement.style.background=document.body.style.background='transparent';
+}
 if(!B){document.querySelector('#start .box').innerHTML='<h1>Could not load Babylon.js</h1><p>Check your connection and reload.</p>';return;}
 const $=id=>document.getElementById(id);
 const rnd=(a,b)=>a+Math.random()*(b-a),ri=(a,b)=>Math.floor(rnd(a,b+1)),pick=a=>a[Math.floor(Math.random()*a.length)];
@@ -152,10 +157,10 @@ const dz=(p,k)=>p.d[k]||0;
 
 /* ================= ENGINE / SCENE ================= */
 const canvas=$('c');
-const engine=new B.Engine(canvas,true,{stencil:false,antialias:true,powerPreference:'high-performance'},true);
+const engine=new B.Engine(canvas,true,{alpha:true,stencil:false,antialias:true,powerPreference:'high-performance'},true);
 engine.setHardwareScalingLevel(1/Math.min(window.devicePixelRatio||1,2));
 const scene=new B.Scene(engine);
-scene.clearColor=new B.Color4(.03,.05,.1,1);
+scene.clearColor=street?new B.Color4(0,0,0,0):new B.Color4(.03,.05,.1,1);
 scene.collisionsEnabled=true;
 scene.skipPointerMovePicking=true;
 scene.fogMode=B.Scene.FOGMODE_LINEAR;scene.fogStart=60;scene.fogEnd=170;scene.fogColor=new B.Color3(.03,.05,.1);
@@ -163,7 +168,7 @@ const hemi=new B.HemisphericLight('h',new B.Vector3(0,1,0),scene);hemi.intensity
 const sun=new B.DirectionalLight('d',new B.Vector3(-.35,-1,.3),scene);sun.intensity=.55;
 const cam=new B.UniversalCamera('cam',new B.Vector3(0,1.66,-9),scene);
 cam.inputs.clear();cam.minZ=.05;cam.fov=1.1;scene.activeCamera=cam;
-try{
+if(!street)try{
   const pipe=new B.DefaultRenderingPipeline('pipe',false,scene,[cam]);
   pipe.fxaaEnabled=false;pipe.samples=4;pipe.bloomEnabled=true;pipe.bloomThreshold=.8;pipe.bloomWeight=.32;pipe.bloomKernel=40;pipe.bloomScale=.5;
   pipe.imageProcessingEnabled=true;
@@ -314,9 +319,9 @@ const EXIT={x:0,z:-11.6};
 const HDR=cm('#dfe9e5');
 
 // ground, roads, floors, ceilings
-box('ground',560,.2,320,0,-.2,0,M.grass,{tile:1,recv:true});
-box('road',300,.1,20,0,-.05,-24,M.road,{recv:true});
-box('walk',24,.1,4,0,-.05,-14.9,M.conc,{recv:true});
+if(!street)box('ground',560,.2,320,0,-.2,0,M.grass,{tile:1,recv:true});
+if(!street)box('road',300,.1,20,0,-.05,-24,M.road,{recv:true});
+box('walk',24,.1,4,0,-.05,-14.9,M.conc,{recv:true,hide:!!street});
 box('floorED',44,.1,26,0,-.05,0,M.floor,{tile:2,recv:true});
 box('floorEW',30,.1,26,37,-.05,1,M.floor,{tile:2,recv:true});
 box('ceilED',44.6,.2,26.6,0,3.5,0,M.ceil,{tile:.5});
@@ -330,7 +335,16 @@ zf('fICU',18,10,31,9,M.floorICU);zf('fOR1',6,10,43,9,M.floorOR);zf('fOR2',6,10,4
 // outer walls
 wall(-22.15,13,22.15,13);wall(-22,-13.15,-22,13.15);
 wall(22,-13.15,22,-2);wall(22,4,22,13.15);
-wall(-22.15,-13,-3,-13);wall(3,-13,22.15,-13);
+// Glazed lobby and waiting room. The panes still block movement and carts.
+const pane=cm('#85cede').clone('street glazing');pane.alpha=.12;
+for(const side of [-1,1]){
+  wall(15*side,-13,22.15*side,-13);
+  box('sill',12,.77,.3,9*side,.385,-13,M.wall);
+  box('lintel',12,.55,.3,9*side,3.125,-13,M.wall);
+  box('window',12,2.08,.05,9*side,1.81,-13,pane);
+  for(let i=3;i<=15;i+=3)box('frame',.09,2.08,.19,i*side,1.81,-13,cm('#223e50'));
+  box('rail',12,.06,.15,9*side,1.03,-13,cm('#223e50'));
+}
 // east wing
 wall(22,14,25,14);wall(28,14,34,14);wall(37,14,41.5,14);wall(44.5,14,47.5,14);wall(50.5,14,52.15,14);wall(40,14,40,24);wall(52,14,52,24);wall(40,24,52,24);wall(52,-12.15,52,-2);wall(52,4,52,14.15);box('hdr',.3,.8,6,52,3,1,HDR);wall(22,-12,52.15,-12);
 wall(22,4,29,4);wall(33,4,41.5,4);wall(44.5,4,47.5,4);wall(50.5,4,52,4);
@@ -369,7 +383,7 @@ autoDoor(0,-13,6,'x');autoDoor(22,1,6,'z');autoDoor(31,4,4,'x');autoDoor(43,4,3,
   box('lampf',3.2,.04,1.4,a[0],3.39,a[1],cm('#555'),{solid:false});box('lamp',3,.05,1.2,a[0],3.37,a[1],M.light,{solid:false});});
 
 // signs
-sign('EMERGENCY ENTRANCE',0,2.85,-12.8,Math.PI,5,.6,'#b3282d','#fff');
+sign(street?'EXIT  /  BABYLON DRIVE':'EMERGENCY ENTRANCE',0,2.85,-12.8,Math.PI,5,.6,'#b3282d','#fff');
 sign('SUPPLY ROOM',11.5,2.75,-2.78,Math.PI,2.8,.6,'#14506b','#fff');
 sign('WAITING ROOM',-12,2.75,-2.78,Math.PI,2.8,.6,'#3b4a57','#fff');
 sign('TO ICU / OR / WARD  ▶',17,2.85,3.6,0,5.4,.55,'#1d4f7a','#fff');
@@ -430,7 +444,8 @@ sign('INTENSIVE CARE UNIT',31,3.0,13.8,Math.PI,5.6,.5,'#1d5f9a','#fff');
 sign('INPATIENT WARD',32,3.0,-11.8,0,5.6,.5,'#6a5a3a','#fff');
 sign('OPERATING THEATRES',46,3.1,13.8,Math.PI,5,.45,'#1f8a85','#fff');
 
-// street: ambulance, lights, skyline
+// Standalone street
+if(!street){
 box('ambB',2.5,2.2,5.6,6,1.4,-19,cm('#f2f4f6'),{cast:true});
 box('ambS',2.52,.4,5.62,6,1.3,-19,cm('#d6252d'),{solid:false});
 box('ambC',2.3,1.2,1.6,6,1.8,-21.6,cm('#20303f'),{solid:false});
@@ -443,6 +458,7 @@ sign('EMERGENCY',-12,2.2,-13.2,0,4,.8,'#b3282d','#fff');
 for(let i=0;i<34;i++){const w=rnd(6,14),h=rnd(14,46),x=-100+i*6+rnd(-2,2),z=-78-rnd(0,24);
   const b=B.MeshBuilder.CreateBox('sky',{width:w,height:h,depth:w,faceUV:[new B.Vector4(0,0,w/6,h/6),new B.Vector4(0,0,w/6,h/6),new B.Vector4(0,0,w/6,h/6),new B.Vector4(0,0,w/6,h/6),new B.Vector4(0,0,.1,.1),new B.Vector4(0,0,.1,.1)]},scene);
   b.position.set(x,h/2,z);b.material=M.win;b.isPickable=false;b.freezeWorldMatrix();}
+}
 {const moon=B.MeshBuilder.CreateSphere('moon',{diameter:10},scene);moon.position.set(-60,70,-140);moon.material=mat('moonm',null,{emissive:'#dfe9ff'});moon.isPickable=false;moon.applyFog=false;}
 
 /* ================= DOCKS & FIXTURES ================= */
@@ -1579,6 +1595,11 @@ function movePlayer(dt){
   if(player.position.y<-5){player.position.set(0,.86,-11);vy=0;}
   cam.position.set(player.position.x,player.position.y+.8,player.position.z);
   cam.rotation.set(pitch,yaw,0);
+  if(street && player.position.z < -13.58 && Math.abs(player.position.x)<3.1){
+    running=false;
+    document.exitPointerLock?.();
+    street.leave(player.position.x,yaw);
+  }
 }
 document.addEventListener('mousemove',e=>{if(!locked)return;yaw+=e.movementX*.0022;pitch=clamp(pitch+e.movementY*.0022,-1.5,1.5);});
 document.addEventListener('pointerlockchange',()=>{
@@ -1805,7 +1826,7 @@ scene.onBeforeRenderObservable.add(()=>{
   for(const c of CURT){c.t+=((c.open?1:0)-c.t)*Math.min(1,dt*4);c.node.scaling[c.axis==='x'?'x':'z']=lerp(1,.16,c.t);}
   listT-=dt;if(listT<=0){listT=.5;renderList();renderCap();if(panelP)refreshVitalsOnly();}
   boardT-=dt;if(boardT<=0){boardT=1;drawBoard();if(boardOpen)openBoard();}
-  ambT-=dt;if(ambT<=0){ambT=.35;ambOn=!ambOn;lampR.emissiveColor=C3(ambOn?'#ff2020':'#300000');lampB.emissiveColor=C3(ambOn?'#101840':'#2050ff');}
+  ambT-=dt;if(lampR&&ambT<=0){ambT=.35;ambOn=!ambOn;lampR.emissiveColor=C3(ambOn?'#ff2020':'#300000');lampB.emissiveColor=C3(ambOn?'#101840':'#2050ff');}
   npcs.forEach((n,i)=>{n.P.head.rotation.y=Math.sin(gameT*.6+i*2)*.5;});
 });
 
@@ -1847,7 +1868,10 @@ $('go').onclick=()=>{
 $('again').onclick=()=>{$('over').classList.add('hidden');over=false;resetGame();running=true;canvas.requestPointerLock();};
 $('best').textContent=best;renderHotbar();renderList();renderCap();
 window.__ER={inv,removePatient,perform,PAT,DOCKS,STR,CHAIRS,spawnEMS,spawnWalk,freeDock,fillExt,state:()=>({gameT,score,saved,deaths,locked,running}),setLocked:v=>{locked=v;},toggleGrab,releaseGrab,placeFromChair,player,giveItem,setFocus:f=>{focus=f;},markReady:null};
-engine.runRenderLoop(()=>scene.render());
+engine.runRenderLoop(()=>{
+  if(street && running)street.look(cam.position.x,cam.position.y,cam.position.z,yaw,pitch,cam.fov);
+  scene.render();
+});
 window.addEventListener('resize',()=>engine.resize());
 })();
 </script>
