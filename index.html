@@ -138,7 +138,7 @@ body.insideER #c{position:fixed;bottom:0}
 #startArcade,#findArcade,#arcExit{background:#32225e;border-color:#bd97ff;color:#efe7ff}
 #arcadeHelp{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);width:max-content;max-width:95vw;background:#080a22ef;border:1px solid #6446aa;border-radius:16px;padding:12px 18px;text-align:center}
 #arcPrompt{display:block;color:#65f7fc;margin-bottom:6px}
-#cabinet{color:white;background:#090d21;padding:16px;width:min(700px,95vw);border:2px solid var(--glow);border-radius:16px;box-shadow:0 0 42px #000c}
+#cabinet{color:white;background:#090d21;padding:16px;width:min(700px,95vw);max-height:calc(100vh - 24px);overflow:auto;border:2px solid var(--glow);border-radius:16px;box-shadow:0 0 42px #000c}
 #cabinet::backdrop{background:#030319da;backdrop-filter:blur(5px)}
 #cabinet header,#cabinet footer{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
 #cabinet header{color:var(--glow);font:bold 15px monospace;white-space:pre}
@@ -154,7 +154,8 @@ body.insideER #c{position:fixed;bottom:0}
 #departures td:last-child,#departures th:last-child{text-align:right}
 #departures .missed{color:#94a3b8;text-decoration:line-through}
 #externalCabinet{display:none;width:100%;height:min(68vh,520px);border:1px solid #334155;border-radius:10px;background:white}
-#featurePanel{position:fixed;left:50%;bottom:92px;transform:translateX(-50%);display:none;width:min(620px,calc(100% - 28px));z-index:5;padding:12px 14px;border:1px solid #64748b;border-radius:14px;background:#07111feee;color:#e2e8f0;box-shadow:0 18px 60px #0009}
+#externalFallback{display:none;width:100%;margin-top:8px;padding:10px;border:1px solid #64748b;border-radius:10px;background:#111827;color:#e5e7eb;text-align:center;text-decoration:none}
+#featurePanel{position:fixed;left:50%;bottom:92px;transform:translateX(-50%);display:none;width:min(620px,calc(100% - 28px));z-index:5;padding:12px 14px;border:1px solid #64748b;border-radius:14px;background:#07111fee;color:#e2e8f0;box-shadow:0 18px 60px #0009}
 #featurePanel h3{margin:0 0 7px;color:#67e8f9}
 #featurePanel .actions{display:flex;gap:8px;flex-wrap:wrap}
 #explorerPoints{position:fixed;right:16px;bottom:78px;z-index:4;padding:8px 10px;border:1px solid #64748b;border-radius:10px;background:#07111fd9;font:700 12px monospace;color:#fde68a}
@@ -175,7 +176,7 @@ body.insideER #c{position:fixed;bottom:0}
 <dialog id="cabinet" aria-label="Arcade game">
   <header><strong id="cabName"></strong><span id="cabScore"></span></header>
   <main><canvas id="gameScreen" width="640" height="400" tabindex="0"></canvas><iframe id="externalCabinet" title="External arcade game" allow="fullscreen" allowfullscreen sandbox="allow-scripts allow-same-origin allow-popups allow-forms"></iframe><button id="cabStart">Start game</button></main>
-  <footer><span id="cabHelp"></span><button id="cabBack">Back to Arcade</button></footer>
+  <footer><span id="cabHelp"></span><a id="externalFallback" target="_blank" rel="noopener noreferrer">Open game in a full window</a><button id="cabBack">Back to Arcade</button></footer>
 </dialog>
 <div id="featurePanel" aria-live="polite"></div>
 <div id="explorerPoints">Explorer Points: 0</div>
@@ -3872,9 +3873,10 @@ body.insideER #c{position:fixed;bottom:0}
   function closeCabinet(){
     $('cabinet').close();
     $('externalCabinet').src='about:blank';
+    $('externalFallback').style.display='none';
   }
   $('cabBack').onclick=closeCabinet;
-  $('cabinet').addEventListener('cancel',()=>{$('externalCabinet').src='about:blank';});
+  $('cabinet').addEventListener('cancel',()=>{$('externalCabinet').src='about:blank';$('externalFallback').style.display='none';});
   $('arcExit').onclick=()=>leaveHouse();
   canvas.addEventListener('click',e=>{
     if(!room?.arcade||game.paused)return;

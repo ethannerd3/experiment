@@ -29,14 +29,17 @@ function cabinetSession(id){
     document.getElementById('cabName').textContent=name;
     document.getElementById('cabHelp').textContent=help;
     screen.style.display='none';again.style.display='none';external.style.display='block';
-    if(id===10)external.style.height='78vh';
-    else external.style.height='min(68vh,520px)';
+    external.style.height=id===10?'min(78vh,620px)':'min(68vh,520px)';
     external.title=externalGames[id].title;
     external.src=externalGames[id].src;
+    const fallback=document.getElementById('externalFallback');
+    fallback.style.display='block';
+    fallback.href=externalGames[id].src;
     panel.showModal();return;
   }
   const panel=document.getElementById('cabinet'),screen=document.getElementById('gameScreen');
   screen.style.display='block';document.getElementById('externalCabinet').style.display='none';document.getElementById('cabStart').style.display='block';
+  document.getElementById('externalFallback').style.display='none';
   const ctx=screen.getContext('2d'),key='arcade.best.'+id;
   let best=0,score=0,time=0,frame=0,last=0,started=false,over=false;
   let x=320,y=200,vy=0,vx=185,items=[],spawn=0,aim=null,press=false,keys={},lives=3;
