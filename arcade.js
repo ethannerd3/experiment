@@ -4,12 +4,23 @@ const cabinets=[
   ['SKY THREAD','#ffd357','Hold Space or press the screen to climb through gates'],
   ['PULSE GRID','#ff65ab','Click the glowing targets before they fade'],
   ['ORBIT HAUL','#72ffaf','A / D or drag to catch crystals and avoid red mines'],
-  ['PRISM BREAK','#b39aff','A / D or drag to return the ball and break all tiles']
+  ['PRISM BREAK','#b39aff','A / D or drag to return the ball and break all tiles'],
+  ['FLIPIT','#79a8ff','Five-letter word game by Mike and Ike’s 1']
 ];
 
 function cabinetSession(id){
   const [name,color,help]=cabinets[id];
+  if(id===5){
+    const panel=document.getElementById('cabinet'),screen=document.getElementById('gameScreen'),external=document.getElementById('externalCabinet'),again=document.getElementById('cabStart');
+    panel.style.setProperty('--glow',color);
+    document.getElementById('cabName').textContent=name;
+    document.getElementById('cabHelp').textContent=help;
+    screen.style.display='none';again.style.display='none';external.style.display='block';
+    external.src='https://mikeandikes1.github.io/flipit/';
+    panel.showModal();return;
+  }
   const panel=document.getElementById('cabinet'),screen=document.getElementById('gameScreen');
+  screen.style.display='block';document.getElementById('externalCabinet').style.display='none';document.getElementById('cabStart').style.display='block';
   const ctx=screen.getContext('2d'),key='arcade.best.'+id;
   let best=0,score=0,time=0,frame=0,last=0,started=false,over=false;
   let x=320,y=200,vy=0,vx=185,items=[],spawn=0,aim=null,press=false,keys={},lives=3;

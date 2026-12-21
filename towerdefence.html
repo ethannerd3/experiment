@@ -1,0 +1,1032 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Metric Tower Defense</title>
+<style>
+  :root { --stone:#777a80; --stone-dark:#34373d; --wood:#81552f; --wood-dark:#4e321d; }
+  * { box-sizing:border-box; }
+  html, body { margin:0; width:100%; height:100%; overflow:hidden; font-family:Arial, Helvetica, sans-serif; background:#08090d; color:#f5f5f5; }
+  button { font:inherit; cursor:pointer; }
+  .screen { display:none; position:absolute; inset:0; }
+  .screen.active { display:flex; }
+  #titleScreen {
+    align-items:center; justify-content:flex-start; padding:clamp(24px,5vw,70px);
+    background:radial-gradient(ellipse at 65% 40%, #24283a 0%, #10121d 42%, #050609 100%);
+  }
+  #titleScreen:before {
+    content:""; position:absolute; inset:0; opacity:.3; pointer-events:none;
+    background-image:radial-gradient(circle at 75% 20%, #b7c4ff 0 1px, transparent 2px),
+      radial-gradient(circle at 60% 72%, #b7c4ff 0 1px, transparent 2px),
+      radial-gradient(circle at 90% 65%, #b7c4ff 0 1px, transparent 2px),
+      radial-gradient(circle at 47% 28%, #b7c4ff 0 1px, transparent 2px);
+    background-size:170px 140px, 210px 180px, 230px 190px, 190px 160px;
+  }
+  .title-content { z-index:1; width:min(390px,100%); display:flex; flex-direction:column; gap:18px; }
+  .eyebrow { color:#a6a9b8; letter-spacing:.35em; font-size:12px; text-transform:uppercase; }
+  h1 { margin:0 0 10px; font-size:clamp(38px,6vw,64px); line-height:.98; letter-spacing:-.04em; text-shadow:0 5px 25px #000; }
+  .title-button {
+    width:100%; text-align:left; padding:20px 22px; border:1px solid #6e7181; border-radius:9px;
+    color:#fff; background:linear-gradient(110deg,rgba(65,69,87,.9),rgba(25,27,38,.92));
+    box-shadow:0 8px 0 #090a10, 0 14px 28px #0006; transition:transform .15s, border-color .15s;
+    font-weight:800; font-size:20px; letter-spacing:.12em;
+  }
+  .title-button span { display:block; margin-top:6px; font-size:12px; letter-spacing:.03em; font-weight:400; color:#b8bac7; }
+  .title-button:hover { transform:translateY(-2px); border-color:#d1d5e8; }
+  #gameScreen { background:#17191d; align-items:center; justify-content:center; padding:22px; }
+  .map-shell {
+    position:relative; width:min(1120px,100%); height:min(690px, calc(100% - 8px));
+    min-height:330px; padding:18px; border:12px solid transparent; border-radius:7px;
+    background:
+      linear-gradient(#82552f,#82552f) padding-box,
+      repeating-linear-gradient(0deg,#5a5e65 0 17px,#8a8e96 17px 21px,#454950 21px 25px) border-box;
+    box-shadow:0 18px 70px #000a, inset 0 0 0 4px #3e2818;
+    overflow:hidden;
+  }
+  .plank-floor {
+    position:absolute; inset:18px; overflow:hidden;
+    background-color:#80522d;
+    background-image:
+      repeating-linear-gradient(0deg, transparent 0 52px, #4b2f1b 53px 56px, #a87442 57px 59px),
+      repeating-linear-gradient(90deg, #98653a 0 118px, #5d3b22 119px 123px, #b27c45 124px 127px);
+    box-shadow:inset 0 0 30px #24160f;
+  }
+  .plank-floor:after { content:""; position:absolute; inset:0; pointer-events:none; background:linear-gradient(135deg,#ffffff0c,#00000020); }
+  .map-header { position:absolute; top:29px; left:30px; right:30px; display:flex; justify-content:space-between; align-items:center; z-index:2; gap:10px; }
+  .map-title { font-weight:900; letter-spacing:.16em; text-shadow:0 2px 5px #000; }
+  .small-button { border:1px solid #c5c8ce; border-radius:5px; padding:9px 13px; color:#fff; background:#25282fdd; font-weight:700; }
+  .small-button:hover { background:#454953; }
+  .circle-grid { position:absolute; inset:75px 5% 35px; display:grid; grid-template-columns:repeat(2,1fr); grid-template-rows:repeat(3,1fr); align-items:center; justify-items:center; gap:8px 18%; z-index:1; }
+  .portal {
+    width:clamp(76px,12vw,128px); aspect-ratio:1; border-radius:50%; border:8px solid #9da1a8;
+    background:radial-gradient(circle,#292c31 0 46%,#686c74 48% 57%,#363940 59% 68%,#8a8e95 70% 75%,#33363c 77%);
+    box-shadow:0 0 0 4px #25282d, 0 8px 0 #0008, inset 0 0 18px #000, 0 0 20px #ffffff18;
+    display:flex; flex-direction:column; align-items:center; justify-content:center; gap:5px;
+    color:white; text-shadow:0 2px 5px #000; font-size:clamp(10px,1.3vw,14px); font-weight:800;
+    transition:transform .15s, filter .15s; position:relative;
+  }
+  .portal:before { content:""; position:absolute; inset:10%; border:2px dashed #b6bac2; border-radius:50%; opacity:.6; }
+  .portal:hover { transform:scale(1.06); filter:brightness(1.2); }
+  .portal small { color:#d5d7dc; font-size:10px; font-weight:500; z-index:1; }
+  .portal span { z-index:1; }
+  #pathsScreen { background:#000; align-items:flex-end; justify-content:center; padding-bottom:clamp(25px,6vh,65px); }
+  #inventoryScreen { background:#777b82; align-items:stretch; justify-content:stretch; color:#202226; }
+  #matchScreen { background:radial-gradient(ellipse at center,#273a27,#111a12 75%); align-items:stretch; justify-content:stretch; }
+  .grassland { position:absolute; width:min(86vw,153vh); aspect-ratio:16/9; height:auto; left:50%; top:50%; transform:translate(-50%,-50%); border:5px solid #60452a; border-radius:14px; box-shadow:0 12px 38px #0009, inset 0 0 0 2px #b5d48b; overflow:hidden; background-color:#36a847; background-image:radial-gradient(ellipse at 18% 18%,#78d45a88 0 2%,transparent 13%),radial-gradient(ellipse at 75% 65%,#1b803888 0 3%,transparent 19%),radial-gradient(ellipse at 43% 87%,#8bd15a55 0 2%,transparent 15%),repeating-linear-gradient(24deg,#ffffff08 0 2px,transparent 2px 7px),linear-gradient(135deg,#5fbd4b,#369f40 55%,#287f36); }
+  .grassland:before { content:""; position:absolute; inset:0; opacity:.45; pointer-events:none; background-image:radial-gradient(ellipse at 30% 40%,#b4e879 0 1px,transparent 3px),radial-gradient(ellipse at 60% 70%,#145f2d 0 1px,transparent 3px),radial-gradient(circle,#d1ed8c99 0 1px,transparent 2px); background-size:17px 13px,23px 19px,31px 29px; background-position:0 0,7px 5px,12px 8px; }
+  .grass-detail { position:absolute; width:34px;height:22px;border-radius:50%;background:#4d8138;opacity:.55;box-shadow:inset 0 2px 0 #a3cb6e; }
+  .match-path-svg { position:absolute; width:min(86vw,153vh); aspect-ratio:16/9; height:auto; left:50%; top:50%; transform:translate(-50%,-50%); z-index:1; pointer-events:none; overflow:hidden; filter:drop-shadow(0 1px 1px #386b35aa); }
+  .match-path-edge { fill:none; stroke:#694326; stroke-width:12.5; stroke-linecap:round; stroke-linejoin:round; }
+  .match-path-dirt { fill:none; stroke:#b9824b; stroke-width:10; stroke-linecap:round; stroke-linejoin:round; filter:drop-shadow(0 0 1px #f1c17b); }
+  .match-path-track { fill:none; stroke:#e2bd7e; stroke-width:1.15; stroke-dasharray:.45 2.4; stroke-linecap:round; stroke-linejoin:round; opacity:.9; }
+  .match-path-soft-edge { fill:none; stroke:#d5c28b; stroke-width:15; stroke-linecap:round; stroke-linejoin:round; opacity:.28; filter:blur(2px); }
+  .player-avatar { position:absolute; z-index:6; left:50%; top:50%; width:24px; height:24px; border-radius:50%; transform:translate(-50%,-50%); border:3px solid #e6d9ff; background:radial-gradient(circle at 30% 25%,#d8b9ff,#8a42e8 58%,#4c168e); box-shadow:0 0 0 3px #37105d,0 0 18px #a86affaa; pointer-events:none; }
+  .player-avatar:after { content:""; position:absolute; left:50%; top:calc(100% + 7px); transform:translateX(-50%); width:6px; height:6px; background:#f0e6ff; border-radius:50%; box-shadow:0 0 5px #fff; }
+  .move-help { position:absolute; z-index:3; right:18px; top:82px; background:#1f2b1bd9; border:1px solid #a7c888; color:#efffe2; padding:8px 11px; border-radius:7px; font-size:11px; font-weight:800; letter-spacing:.05em; }
+  .tower-shop { position:absolute; z-index:10; left:calc(7vw + 12px); top:auto; bottom:calc(7vh + 76px); transform:none; width:112px; display:flex; flex-direction:column; gap:8px; }
+  .tower-shop-button { width:100%; min-height:86px; border:2px solid #d6b27b; border-radius:9px; background:linear-gradient(145deg,#473b2c,#1a211b); color:#fff4d7; font-weight:900; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:5px; box-shadow:0 5px 14px #0008; cursor:pointer; }
+  .tower-shop-button:hover { filter:brightness(1.2); }
+  .tower-detail { display:none; position:absolute; z-index:12; left:calc(7vw + 132px); top:auto; bottom:calc(7vh + 76px); transform:none; width:clamp(205px,21vw,265px); min-height:310px; max-height:72vh; overflow:auto; box-sizing:border-box; padding:15px; border:2px solid #777; border-radius:9px; background:linear-gradient(160deg,#25272b,#090a0c 75%); color:#f5f5f5; box-shadow:0 12px 35px #000c; }
+  .tower-detail.open { display:flex; flex-direction:column; gap:10px; }
+  .tower-detail h3 { margin:0; font-size:17px; letter-spacing:.04em; }
+  .tower-detail .detail-level { color:#f5d77b; font-weight:900; font-size:12px; }
+  .tower-detail .detail-stat { display:flex; justify-content:space-between; gap:8px; padding:6px 0; border-bottom:1px solid #ffffff20; font-size:12px; }
+  .tower-detail .detail-stat strong { text-align:right; }
+  .tower-detail .next-upgrade { background:#ffffff0c; border:1px solid #ffffff20; border-radius:6px; padding:9px; font-size:12px; line-height:1.5; }
+  .tower-detail .detail-action { margin-top:auto; width:100%; min-height:42px; border:1px solid #f0d47d; border-radius:6px; background:linear-gradient(145deg,#8c6b26,#5d4314); color:#fff4c5; font-weight:900; cursor:pointer; }
+  .tower-detail .detail-action:disabled { background:#3a3a3a; border-color:#777; color:#bbb; cursor:default; }
+  .match-money { position:absolute; z-index:9; top:12px; left:50%; transform:translateX(-50%); padding:8px 18px; border-radius:9px; border:2px solid #f2d47b; background:#17251beF; color:#ffe68a; font-weight:900; letter-spacing:.06em; box-shadow:0 4px 15px #0007; white-space:nowrap; }
+  .match-header { position:absolute; top:calc(7vh + 12px); left:calc(7vw + 12px); right:calc(7vw + 12px); display:flex; align-items:center; justify-content:space-between; gap:10px; z-index:3; }
+  .match-name { background:#263526dd; border:1px solid #b4d18c; padding:10px 15px; border-radius:8px; font-weight:900; letter-spacing:.14em; box-shadow:0 4px 12px #0003; }
+  .match-note { position:absolute; z-index:2; top:78px; left:50%; transform:translateX(-50%); color:#f6f7e9; text-shadow:0 2px 4px #314626; background:#304a2bb8; padding:8px 12px; border-radius:6px; font-size:12px; font-weight:800; letter-spacing:.08em; white-space:nowrap; }
+  .match-decor { position:absolute; width:42px;height:30px; background:#219e55; border-radius:50%; opacity:.75; box-shadow:inset 0 3px 0 #63e58b, 0 4px 0 #08773d; }
+  .match-rock { position:absolute; width:30px;height:22px; background:#8d9691; border:3px solid #64736b; border-radius:40% 50% 35% 45%; box-shadow:inset 0 3px 0 #c4cdc5, 0 3px 0 #177343; }
+  .match-quickbar { position:absolute; z-index:7; left:50%; bottom:12px; transform:translateX(-50%); width:min(430px,72vw); display:grid; grid-template-columns:repeat(5,1fr); gap:6px; padding:7px; border:2px solid #d0d7c6; border-radius:12px; background:linear-gradient(145deg,#28342ceF,#18221beF); box-shadow:0 12px 28px #0005; }
+  .match-slot { aspect-ratio:1.15; min-width:0; min-height:46px; border:2px solid #7f8b7e; border-radius:8px; background:linear-gradient(145deg,#b9c3b3,#879482); color:#253225; display:flex; align-items:center; justify-content:center; text-align:center; padding:4px; font-size:clamp(10px,1.4vw,14px); font-weight:800; }
+  .match-slot.filled { background:linear-gradient(145deg,#d9e9ce,#a7c995); border-color:#47784a; }
+  .match-slot .unit-icon { font-size:clamp(20px,3vw,30px); }
+  .unit-art-wrap { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:4px; }
+  .crossbow-badge { width:clamp(30px,4vw,44px); height:clamp(30px,4vw,44px); border-radius:50%; display:inline-flex; align-items:center; justify-content:center; flex-shrink:0; background:radial-gradient(circle at 30% 25%,#b9814c,#80502c 65%,#4e2c18); border:2px solid #e0b37d; box-shadow:0 2px 0 #4a2d1b, inset 0 0 0 2px #60391f; }
+  .crossbow-badge svg { width:82%; height:82%; filter:drop-shadow(0 1px 0 #3c2415); }
+  .owned-unit .crossbow-badge { width:48px; height:48px; }
+  .inventory-slot .crossbow-badge { width:clamp(32px,4vw,46px); height:clamp(32px,4vw,46px); }
+  .match-slot .crossbow-badge { width:clamp(22px,2.5vw,30px); height:clamp(22px,2.5vw,30px); }
+
+  .match-slot small { display:block; font-size:clamp(8px,1vw,11px); margin-top:3px; }
+  .owned-unit { aspect-ratio:1.25; background:linear-gradient(145deg,#d8e8d5,#9eb99d); border:2px solid #4e8057; border-radius:7px; color:#214529; box-shadow:inset 0 0 0 1px #fff9,0 3px 0 #444b45; display:flex; flex-direction:column; align-items:center; justify-content:center; font-weight:800; gap:4px; }
+  .owned-unit .unit-icon { font-size:27px; }
+  .owned-unit small { font-size:11px; }
+  /* Rock-only path markers: no dark opening or cave interior. They sit over the map edge. */
+  .cave-entrance, .cave-end { position:absolute; z-index:4; width:clamp(68px,8vw,94px); height:clamp(40px,5vw,56px); border-radius:46% 54% 38% 44%; background:linear-gradient(145deg,#b2b7a9 0%,#858d7e 38%,#626b5d 75%,#4b5749 100%); border:3px solid #596650; box-shadow:inset 0 3px 0 #d0d4c7, inset 0 -4px 0 #485541, 0 3px 0 #276b3b; }
+  .cave-entrance:before, .cave-end:before { content:""; position:absolute; inset:5px 10px 7px 8px; border-radius:48% 38% 46% 42%; border:2px solid #727d68; background:linear-gradient(135deg,#9ca592,#6b7563); }
+  .cave-entrance:after, .cave-end:after { content:""; position:absolute; width:28%; height:25%; left:13%; top:14%; border-radius:50%; background:#c3c8b9; transform:rotate(-24deg); box-shadow:28px 22px 0 -2px #596451; }
+  .cave-entrance { left:-1.5%; top:8%; transform:rotate(-8deg); }
+  .cave-end { left:-1.5%; right:auto; bottom:-1%; transform:rotate(10deg); }
+  .cave-health { position:absolute; z-index:5; left:0%; right:auto; bottom:calc(clamp(40px,5vw,56px) + 1.5%); width:clamp(105px,14vw,160px); color:white; font-size:11px; font-weight:900; text-align:center; text-shadow:0 1px 3px #183315; }
+  .cave-health-track { height:12px; margin-top:4px; background:#263128; border:2px solid #d3e4c8; border-radius:8px; overflow:hidden; box-shadow:0 2px 5px #0005; }
+  .cave-health-fill { height:100%; width:100%; background:linear-gradient(#7cff7a,#26b947); box-shadow:inset 0 1px 0 #d4ffd0; }
+  .enemy-unit { position:absolute; z-index:5; width:27px; height:30px; transform:translate(-50%,-50%); pointer-events:none; }
+  .enemy-body { position:absolute; left:5px; top:4px; width:17px; height:20px; border-radius:6px 6px 5px 5px; border:2px solid #771b1b; background:linear-gradient(110deg,#ff7770,#d72d2d 55%,#8f141b); box-shadow:0 2px 0 #6f1717; }
+  .enemy-body:before { content:""; position:absolute; left:3px; top:-7px; width:8px; height:8px; border-radius:50%; background:#f3c6a4; border:2px solid #762b22; }
+  .enemy-shield { position:absolute; right:-2px; top:8px; width:10px; height:14px; border:2px solid #777b80; border-radius:3px 3px 5px 5px; background:linear-gradient(90deg,#c6c9ce,#777d86); }
+  .enemy-health { position:absolute; left:-5px; top:-7px; width:37px; height:5px; background:#351b1b; border:1px solid #fff; border-radius:3px; overflow:hidden; }
+  .enemy-health-fill { height:100%; width:100%; background:#5eff59; }
+  .arrow-projectile { position:absolute; z-index:6; width:15px; height:3px; background:#6b3c19; border-radius:2px; transform-origin:center; pointer-events:none; box-shadow:0 0 1px #fff; }
+  .arrow-projectile:after { content:""; position:absolute; right:-3px; top:-2px; border-left:5px solid #d9dce0; border-top:3px solid transparent; border-bottom:3px solid transparent; }
+  .soldier-bullet { position:absolute; z-index:7; width:7px; height:7px; border-radius:50%; background:#baff65; border:1px solid #eaffc7; box-shadow:0 0 7px #8eff44; pointer-events:none; }
+  .placed-tower.soldier-tower { border-color:#b6d79a; background:radial-gradient(circle at 30% 25%,#a5c89a,#426b47 65%,#203c2a); box-shadow:0 3px 0 #172b1b,0 0 0 3px #294c30; }
+  .placed-tower.soldier-tower .crossbow-badge { background:transparent; border:0; box-shadow:none; color:#e2ffd6; font-size:19px; }
+  .tower-range-ring { position:absolute; z-index:-1; left:50%; top:50%; transform:translate(-50%,-50%); border:1px dashed #d9ffd080; border-radius:50%; background:#d6ffc20b; pointer-events:none; }
+  .tower-level { position:absolute; right:-5px; bottom:-5px; min-width:16px; padding:2px 3px; border-radius:6px; background:#ffdf70; border:1px solid #5b4513; color:#34250a; font-size:10px; font-weight:900; }
+  .match-stats { position:absolute; z-index:4; top:53px; left:20px; padding:6px 9px; background:#213321d9; border:1px solid #c5d7ad; border-radius:6px; font-size:12px; font-weight:900; }
+  .skip-wave { position:absolute; z-index:8; top:51px; right:20px; padding:7px 12px; border:1px solid #f3d58a; border-radius:7px; color:#fff8d8; font-size:12px; font-weight:900; letter-spacing:.04em; background:linear-gradient(145deg,#806126,#4b3616); box-shadow:0 3px 0 #34240e,0 4px 12px #0004; } .skip-wave:hover { filter:brightness(1.2); transform:translateY(-1px); }
+  .placement-marker { position:absolute; z-index:6; width:28px; height:28px; border:2px dotted #f5f7ff; border-radius:50%; transform:translate(-50%,-50%); pointer-events:none; display:none; box-shadow:0 0 0 1px #283a25aa,0 0 8px #ffffff99; }
+  .placement-marker:before,.placement-marker:after { content:""; position:absolute; background:#fff; opacity:.9; }
+  .placement-marker:before { width:2px; height:36px; left:11px; top:-6px; }
+  .placement-marker:after { height:2px; width:36px; top:11px; left:-6px; }
+  .placed-tower { position:absolute; z-index:5; width:42px; height:42px; border-radius:50%; transform:translate(-50%,-50%); border:3px solid #d9b17e; background:radial-gradient(circle at 30% 25%,#b9814c,#80502c 65%,#4e2c18); box-shadow:0 3px 0 #3c2718,0 0 0 3px #4d7b3b; display:flex; align-items:center; justify-content:center; cursor:pointer; }
+  .placed-tower .crossbow-badge { width:34px; height:34px; border:0; box-shadow:none; }
+  .match-slot { cursor:pointer; }
+  .match-slot.selected { outline:3px solid #f4e69b; outline-offset:2px; }
+  .inventory-map { position:absolute; inset:0; background:linear-gradient(145deg,#9a9da2,#73777e 55%,#62666d); }
+  .inventory-map:before { content:""; position:absolute; inset:0; opacity:.42; background-image:linear-gradient(#cdd0d522 1px,transparent 1px),linear-gradient(90deg,#cdd0d522 1px,transparent 1px); background-size:36px 36px; }
+  .inventory-topbar { position:absolute; top:0; left:0; right:0; height:76px; display:flex; align-items:center; justify-content:center; background:linear-gradient(#242832f2,#242832d9); border-bottom:3px solid #454a54; box-shadow:0 5px 18px #0003; }
+  .inventory-heading { font-weight:900; letter-spacing:.22em; color:#f2f3f5; font-size:clamp(20px,3vw,32px); text-shadow:0 2px 0 #000; }
+  .inventory-grid { position:absolute; left:50%; top:clamp(110px,18vh,155px); transform:translateX(-50%); width:min(690px,86vw); display:grid; grid-template-columns:repeat(6,1fr); gap:10px; padding:14px; border:2px solid #686d76; border-radius:10px; background:#555a63a8; box-shadow:0 10px 24px #0002,inset 0 0 0 2px #a9adb466; }
+  .inventory-grid-cell { aspect-ratio:1.25; background:linear-gradient(145deg,#b9bdc3,#969ba3); border:2px solid #6c717a; border-radius:5px; box-shadow:inset 0 0 0 1px #d9dbe0,0 2px 0 #5a5e66; transition:filter .15s,transform .15s; }
+  .inventory-grid-cell:hover { filter:brightness(1.08); transform:translateY(-1px); }
+  .inventory-label { position:absolute; left:50%; bottom:calc(clamp(20px,5vh,48px) + 105px); transform:translateX(-50%); color:#f5f5f5; font-size:12px; font-weight:800; letter-spacing:.18em; white-space:nowrap; text-shadow:0 2px 4px #333; }
+  .mini-inventory { position:absolute; left:50%; bottom:clamp(20px,5vh,48px); transform:translateX(-50%); width:min(660px,92vw); display:grid; grid-template-columns:repeat(5,1fr); gap:10px; padding:12px; border:2px solid #4e535c; border-radius:12px; background:linear-gradient(145deg,#383d46ed,#242831ed); box-shadow:0 12px 28px #0005,inset 0 1px 0 #ffffff22; }
+  .inventory-slot { aspect-ratio:1.15; min-width:0; border:2px solid #666c76; border-radius:8px; background:linear-gradient(145deg,#c4c8ce,#9298a1); box-shadow:inset 0 0 0 2px #e0e2e688,0 4px 0 #191c22; color:#30343b; display:flex; align-items:center; justify-content:center; text-align:center; padding:4px; font-size:clamp(10px,1.5vw,15px); font-weight:800; overflow:hidden; transition:transform .15s,filter .15s; }
+  .inventory-slot:hover { transform:translateY(-3px); filter:brightness(1.08); }
+  .inventory-slot.filled { background:linear-gradient(145deg,#d5e5d5,#9dbda0); border-color:#4e8057; color:#1f4628; }
+  .inventory-slot .unit-icon { font-size:clamp(20px,3vw,32px); line-height:1.1; }
+  .inventory-slot small { display:block; font-size:clamp(9px,1.1vw,12px); font-weight:800; margin-top:5px; }
+  .paths-options { position:absolute; left:50%; bottom:calc(clamp(25px,6vh,65px) + 135px); width:min(500px,90vw); transform:translateX(-50%); display:none; align-items:center; justify-content:space-between; pointer-events:none; }
+  .paths-options.visible { display:flex; }
+  .price-circle { pointer-events:auto; width:90px; height:90px; border-radius:50%; border:4px solid #8c9198; color:#fff; font-size:22px; font-weight:900; background:radial-gradient(circle at 32% 25%,#969ba2,#62676f 65%,#484c53); box-shadow:0 0 0 4px #25282d,0 8px 0 #0008,inset 0 0 14px #40444b; }
+  .price-circle { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:4px; font-size:13px; letter-spacing:.04em; }
+  .price-circle small { font-size:18px; }
+  .price-circle:hover { filter:brightness(1.16); transform:translateY(-2px); }
+  #winsMoney { position:absolute; z-index:15; top:50%; right:28px; transform:translateY(-50%); padding:16px 18px; border:2px solid #f1d47a; border-radius:12px; background:linear-gradient(145deg,#29291c,#11130e); color:#ffe68a; font-weight:900; text-align:center; box-shadow:0 8px 25px #0008; min-width:130px; }
+  #winsMoney span { display:block; font-size:11px; letter-spacing:.12em; color:#d8d2ad; margin-bottom:7px; }
+  #winOverlay { display:none; position:absolute; z-index:30; inset:0; background:#071009df; align-items:center; justify-content:center; text-align:center; padding:20px; }
+  #winOverlay.open { display:flex; }
+  .win-card { width:min(460px,92vw); border:2px solid #f2d47b; border-radius:16px; padding:30px 24px; background:linear-gradient(145deg,#263b28,#0c120d); box-shadow:0 20px 70px #000b; }
+  .win-card h2 { margin:0 0 12px; color:#ffe68a; font-size:clamp(25px,5vw,38px); }
+  .win-card p { color:#e2e8d9; line-height:1.6; }
+  .boss-unit { position:absolute; width:40px; height:40px; border-radius:9px; border:3px solid #ffd55b; background:radial-gradient(circle at 30% 25%,#ffb35b,#c92b2b 65%,#5e1010); box-shadow:0 0 0 3px #581515,0 0 20px #ff5b2b; z-index:7; }
+  .boss-unit:after { content:"BOSS"; position:absolute; left:50%; top:calc(100% + 8px); transform:translateX(-50%); color:#fff2ac; font-size:10px; font-weight:900; text-shadow:0 1px 4px #000; }
+  .boss-health { position:absolute; width:64px; height:7px; bottom:calc(100% + 4px); left:50%; transform:translateX(-50%); background:#301313; border:1px solid #fff; border-radius:4px; overflow:hidden; }
+  .boss-health-fill { height:100%; width:100%; background:#ff4b45; }
+  .paths-hint { position:absolute; bottom:calc(clamp(25px,6vh,65px) + 120px); left:50%; transform:translateX(-50%); color:#9b9b9b; font-size:12px; white-space:nowrap; }
+  .money-circle { cursor:pointer; position:relative; z-index:2; transition:background .2s,border-color .2s,box-shadow .2s,transform .15s; }
+  .money-circle {
+    width:104px; height:104px; border-radius:50%; background:#737373; border:4px solid #969696;
+    box-shadow:0 0 0 5px #2b2b2b, inset 0 0 16px #4c4c4c; color:white;
+    font-size:25px; font-weight:900; display:flex; align-items:center; justify-content:center;
+  }
+  .money-circle.claimed { background:radial-gradient(circle at 30% 25%,#a5f4a9,#35a94c 62%,#17652b); border-color:#b6ffbb; box-shadow:0 0 0 5px #163c20,0 0 28px #41f05c88,inset 0 0 16px #16712c; }
+  .money-circle:active { transform:scale(.96); }
+  .back-button { position:absolute; top:20px; left:20px; }
+  .modal-backdrop { display:none; position:absolute; inset:0; z-index:10; background:#000a; align-items:center; justify-content:center; padding:20px; }
+  .modal-backdrop.open { display:flex; }
+  .modal { width:min(420px,100%); background:linear-gradient(145deg,#292d35,#121419); border:2px solid #777d88; border-radius:12px; padding:25px; box-shadow:0 20px 70px #000; text-align:center; }
+  .modal h2 { margin:0 0 8px; letter-spacing:.08em; }
+  .modal p { margin:0 0 22px; color:#c1c4cc; }
+  .difficulty-list { display:grid; grid-template-columns:1fr; gap:10px; }
+  .difficulty { padding:13px; border-radius:7px; border:1px solid #777; background:#363b44; color:#fff; font-weight:800; }
+  .difficulty.easy { border-color:#6bbd79; }
+  .difficulty.normal { border-color:#d7b65f; }
+  .difficulty.hard { border-color:#d96c6c; }
+  .modal-actions { margin-top:15px; }
+  #notice { position:absolute; z-index:20; bottom:18px; left:50%; transform:translateX(-50%); background:#20232b; border:1px solid #777; border-radius:8px; padding:11px 16px; display:none; max-width:90%; text-align:center; }
+  #notice.show { display:block; }
+  @media (max-width:700px) {
+    .tower-shop { left:calc(7vw + 3px); width:74px; top:auto; bottom:calc(7vh + 72px); transform:none; }
+    .tower-shop-button { min-height:65px; font-size:11px; }
+    .tower-detail { left:calc(7vw + 84px); top:auto; bottom:calc(7vh + 72px); transform:none; width:min(205px,52vw); max-height:55vh; padding:10px; }
+    .match-quickbar { left:auto; right:calc(7vw + 8px); transform:none; width:min(330px,58vw); }
+  }
+  @media (max-width:600px) {
+    #titleScreen { padding:24px; }
+    .map-shell { padding:10px; border-width:8px; }
+    .plank-floor { inset:10px; }
+    .map-header { top:20px; left:20px; right:20px; }
+    .circle-grid { inset:65px 3% 25px; gap:8px 12%; }
+    .portal { border-width:5px; }
+    .portal small { font-size:9px; }
+    .player-avatar { width:21px; height:21px; }
+    .move-help { top:74px; right:10px; font-size:9px; }
+  }
+
+  /* Premium visual pass: deeper lighting, tactile ground, layered stone and clearer combat feedback. */
+  #titleScreen {
+    isolation:isolate;
+    background:
+      radial-gradient(ellipse at 76% 47%, #435b7a55 0%, transparent 32%),
+      radial-gradient(ellipse at 79% 75%, #8a5c2c24 0%, transparent 34%),
+      linear-gradient(115deg,#070a10 0%,#111827 46%,#090b12 100%);
+  }
+  #titleScreen:before { opacity:.52; background-image:
+      radial-gradient(circle at 75% 20%,#dce8ff 0 1px,transparent 2px),
+      radial-gradient(circle at 60% 72%,#b7c4ff 0 1px,transparent 2px),
+      radial-gradient(circle at 90% 65%,#e4c88b 0 1px,transparent 2px),
+      radial-gradient(circle at 47% 28%,#b7c4ff 0 1px,transparent 2px),
+      linear-gradient(125deg,transparent 0 62%,#91a7c00a 62.2% 62.5%,transparent 62.8%);
+    background-size:170px 140px,210px 180px,230px 190px,190px 160px,100% 100%; }
+  #titleScreen:after { content:""; position:absolute; z-index:0; pointer-events:none; width:min(60vw,780px); aspect-ratio:1; right:-8%; top:50%; transform:translateY(-50%); border-radius:50%; background:radial-gradient(circle at 38% 35%,#718ca722,transparent 47%),radial-gradient(circle,#0b111b 0 48%,#9bafc018 49% 49.5%,transparent 50%); box-shadow:inset 0 0 100px #000b; }
+  .title-content { position:relative; z-index:2; padding:clamp(20px,3vw,34px); border:1px solid #b7c6d52e; border-radius:18px; background:linear-gradient(145deg,#121a28d9,#070a10d9); box-shadow:0 24px 70px #0009,inset 0 1px 0 #ffffff14; backdrop-filter:blur(8px); }
+  h1 { color:#f5f2e9; text-shadow:0 2px 0 #5e6b7b,0 5px 0 #111722,0 12px 35px #000; }
+  .eyebrow { color:#c2b28c; text-shadow:0 1px 8px #c3a76a44; }
+  .title-button { position:relative; overflow:hidden; border:1px solid #8d9caf; border-bottom:3px solid #354150; border-radius:7px; background:linear-gradient(110deg,#4d5a68f2 0%,#252e3bf2 48%,#151b25f5 100%); box-shadow:inset 0 1px 0 #ffffff2b,0 3px 0 #07090d,0 12px 24px #0007; }
+  .title-button:before { content:""; position:absolute; inset:0 auto 0 0; width:4px; background:linear-gradient(#e0c78c,#8b673c); }
+  .title-button:hover { border-color:#e5d3a8; box-shadow:inset 0 1px 0 #ffffff44,0 3px 0 #07090d,0 0 24px #9eb6ce25; }
+  #gameScreen { background:radial-gradient(ellipse at 50% 42%,#35414a 0%,#1a2028 47%,#080b10 100%); }
+  #gameScreen:before { content:""; position:absolute; inset:0; pointer-events:none; background:linear-gradient(135deg,#ffffff06,transparent 40%,#0006),repeating-linear-gradient(0deg,#c3ced008 0 1px,transparent 1px 5px); }
+  .map-shell { border-radius:13px; border-width:14px; background:linear-gradient(#80502b,#80502b) padding-box,repeating-linear-gradient(0deg,#454b53 0 13px,#9ea4a9 13px 17px,#606770 17px 23px,#353a42 23px 27px) border-box; box-shadow:0 25px 90px #000c,inset 0 0 0 3px #d0a06b55,inset 0 0 0 7px #2c1d14; }
+  .plank-floor { background-color:#6f4628; background-image:repeating-linear-gradient(0deg,transparent 0 48px,#3e291b 49px 52px,#b17b49 53px 55px,transparent 56px 58px),repeating-linear-gradient(90deg,#8b5a34 0 114px,#4a2f1f 115px 119px,#b5814c 120px 122px,#6c4428 123px 127px),linear-gradient(135deg,#ffffff12,transparent 50%,#0004); box-shadow:inset 0 0 55px #160f0bd9,inset 0 0 0 2px #d2a36a55; }
+  .portal { border-color:#b6b9b9; background:radial-gradient(circle,#071016 0 39%,#24323c 40% 46%,#aeb6ba 47% 50%,#626d75 51% 58%,#252d35 59% 67%,#b3b8b9 68% 74%,#3a4149 75% 81%,#151a20 82%); box-shadow:0 0 0 3px #151b21,0 9px 0 #0009,inset 0 0 20px #000,0 0 30px #a6c9e522; }
+  .portal:before { inset:8%; border:2px solid #d7c9a0; border-style:dashed; box-shadow:0 0 10px #c1d6e022; }
+  .portal:hover { box-shadow:0 0 0 3px #151b21,0 9px 0 #0009,inset 0 0 20px #000,0 0 34px #d9e9ff55; }
+  #matchScreen { background:radial-gradient(ellipse at 50% 35%,#536b43 0%,#263b27 44%,#0a140e 100%); }
+  .grassland { isolation:isolate; border:5px solid #62452c; border-radius:8px; background-color:#376f35; background-image:
+      radial-gradient(ellipse at 17% 20%,#b7ce7b38 0 2%,transparent 20%),radial-gradient(ellipse at 82% 73%,#102b1b55 0 3%,transparent 24%),
+      repeating-linear-gradient(17deg,#d2e8a00b 0 1px,transparent 1px 7px),repeating-linear-gradient(103deg,#102e1809 0 2px,transparent 2px 11px),
+      radial-gradient(circle at 25% 60%,#709a4930 0 1px,transparent 3px),linear-gradient(135deg,#54894a,#3e793a 50%,#2c6333); box-shadow:0 20px 55px #000b,inset 0 0 0 2px #d4c39a66,inset 0 0 45px #112e1c66; }
+  .grassland:before { z-index:1; opacity:.6; background-image:radial-gradient(ellipse at 30% 40%,#d6df9c 0 1px,transparent 3px),radial-gradient(ellipse at 60% 70%,#173e25 0 1px,transparent 3px),radial-gradient(circle,#d1ed8c66 0 1px,transparent 2px),repeating-linear-gradient(30deg,#ffffff06 0 1px,transparent 1px 5px); background-size:17px 13px,23px 19px,31px 29px,100% 100%; }
+  .grassland:after { content:""; position:absolute; z-index:15; inset:0; pointer-events:none; border:1px solid #d4dfaa55; box-shadow:inset 0 0 35px #09170d99; background:linear-gradient(180deg,#f7f0ce0c,transparent 22%,transparent 75%,#09170d22); }
+  .match-path-svg { position:absolute; inset:0; width:100%; height:100%; left:0; top:0; transform:none; aspect-ratio:auto; z-index:2; overflow:visible; filter:drop-shadow(0 3px 1px #132417a8) drop-shadow(0 0 2px #e5d0a044); }
+  .match-path-soft-edge { stroke:#d4c49a; stroke-width:17; opacity:.42; filter:blur(1px); }
+  .match-path-edge { stroke:#4b3526; stroke-width:13.8; stroke-linecap:square; stroke-linejoin:round; }
+  .match-path-dirt { stroke:#a98559; stroke-width:11.4; stroke-linecap:square; stroke-linejoin:round; filter:none; }
+  .match-path-cobble { fill:none; stroke:#685947; stroke-width:8.8; stroke-dasharray:.15 1.55; stroke-linecap:round; stroke-linejoin:round; opacity:.95; }
+  .match-path-grit { fill:none; stroke:#d5b98b; stroke-width:1.15; stroke-dasharray:.18 .72; stroke-linecap:round; stroke-linejoin:round; opacity:.75; }
+  .player-avatar { z-index:30 !important; width:26px; height:30px; border-radius:42% 42% 48% 48%; background:radial-gradient(ellipse at 32% 23%,#fff0ff 0%,#c79cf6 14%,#8845d1 45%,#4c1a85 77%,#211036 100%); border:2px solid #f0dfff; box-shadow:0 2px 0 #241032,0 0 0 3px #241632,0 0 20px #d2a0ffcc; }
+  .player-avatar:before { content:""; position:absolute; left:4px; right:4px; top:7px; height:5px; border-radius:50%; background:#f3ddff; box-shadow:0 0 7px #fff; }
+  .player-avatar:after { width:8px; height:4px; top:calc(100% + 2px); background:#fff2b9; box-shadow:0 0 7px #ffe6a2; }
+  .match-decor { background:radial-gradient(ellipse at 35% 20%,#9acb66,#397d39 68%,#22562d); opacity:.82; box-shadow:inset 0 3px 0 #c2d68a,0 4px 0 #174b2c,0 5px 9px #12351f88; }
+  .match-rock { background:linear-gradient(135deg,#c0c3b6,#7e8b7c 45%,#4d5a4c); border-color:#596451; box-shadow:inset 0 3px 0 #e0e0ce,0 3px 0 #204c2b,0 6px 10px #0d2817aa; }
+  .tower-range-ring { z-index:0; border:2px solid #fff0a0; background:radial-gradient(circle,#fff3a008 0%,#d8ff6e12 72%,#fff0a022 100%); box-shadow:0 0 0 1px #13251a99,0 0 14px #e9ff7c45,inset 0 0 12px #f6ffab12; opacity:.95; }
+  .placed-tower { isolation:isolate; border-color:#f1d09a; box-shadow:0 3px 0 #302116,0 0 0 3px #254c2d,0 0 16px #ffdf9a22; background:radial-gradient(circle at 30% 20%,#e0b87b,#95613b 54%,#4e2c18 100%); }
+  .placed-tower .crossbow-badge,.placed-tower .tower-level { position:relative; z-index:2; }
+  .placed-tower.soldier-tower { background:radial-gradient(circle at 30% 20%,#d0e3a9,#638a58 54%,#25402b); box-shadow:0 3px 0 #172b1b,0 0 0 3px #294c30,0 0 15px #a7ff7b55; }
+  .tower-shop-button { border-color:#c5a16b; border-radius:7px; background:linear-gradient(145deg,#655039,#282d27 55%,#171d19); box-shadow:inset 0 1px 0 #ffffff24,0 4px 0 #0c120d,0 9px 18px #0008; }
+  .tower-detail { border-color:#b7b9b1; border-radius:6px; background:linear-gradient(145deg,#313733,#111512 74%); box-shadow:0 16px 45px #000d,inset 0 1px 0 #ffffff22; }
+  .match-money,.match-name,.match-stats,.move-help { box-shadow:0 5px 18px #0007,inset 0 1px 0 #ffffff20; backdrop-filter:blur(4px); }
+  .cave-entrance,.cave-end { filter:drop-shadow(0 4px 3px #15391e99); }
+  .enemy-body { box-shadow:0 2px 0 #6f1717,0 0 9px #ff3b3540; }
+  .arrow-projectile { height:4px; box-shadow:0 0 4px #ffedc0; }
+  .soldier-bullet { width:9px; height:9px; box-shadow:0 0 12px #b8ff65,0 0 3px #fff; }
+  .sniper-bullet { position:absolute; z-index:8; width:15px; height:3px; border-radius:2px; background:linear-gradient(90deg,#e8f4ff,#78baff); box-shadow:0 0 12px #8dc8ff,0 0 3px #fff; pointer-events:none; }
+  .match-quickbar { border-color:#d2c49b; background:linear-gradient(145deg,#303d30f5,#141e16f5); box-shadow:0 14px 35px #0008,inset 0 1px 0 #ffffff26; }
+  .win-card { border-color:#dfc58a !important; box-shadow:0 25px 90px #000d,0 0 55px #d7bd7755 !important; }
+  @keyframes gatePulse { 0%,100%{filter:brightness(.95)} 50%{filter:brightness(1.12)} }
+  .portal { animation:gatePulse 5s ease-in-out infinite; }
+  @media (prefers-reduced-motion: reduce) { .portal { animation:none; } }
+
+
+  /* ULTRA VISUAL PASS — cinematic 3D lobby, portal lighting, and match atmosphere */
+  #titleScreen { perspective:1200px; overflow:hidden; }
+  #titleScreen:after {
+    width:min(67vw,900px); right:-7%; top:51%; transform:translateY(-50%) rotateY(-13deg) rotateZ(-8deg);
+    border:1px solid #b8d5ff40;
+    background:
+      radial-gradient(ellipse at 32% 27%,#f4f8ff55 0 1%,transparent 13%),
+      radial-gradient(ellipse at 36% 32%,#527c9e 0%,#203e5a 22%,#101e32 43%,#070d18 59%,transparent 60%),
+      repeating-linear-gradient(18deg,transparent 0 18px,#a5c9e411 19px 20px,transparent 21px 35px);
+    box-shadow:inset -35px -12px 75px #000e,inset 15px 12px 38px #a9d5ff22,0 0 85px #6ca9ed22;
+    animation:planetFloat 11s ease-in-out infinite;
+  }
+  #titleScreen .title-content { transform:translateZ(45px); border-color:#a9c9f055; box-shadow:0 30px 80px #000c,inset 0 1px 0 #ffffff24,0 0 45px #6ba8e51a; }
+  .title-content:before { content:""; position:absolute; z-index:-1; pointer-events:none; width:150%; height:150%; left:-25%; top:-25%; border-radius:50%; background:conic-gradient(from 35deg,transparent 0 17%,#a4d5ff14 18%,transparent 21% 55%,#d8c08a13 57%,transparent 60%); animation:orbitSpin 38s linear infinite; }
+  .title-button { transform:translateZ(20px); transition:transform .2s,filter .2s,box-shadow .2s; }
+  .title-button:hover { transform:translate3d(7px,-3px,24px) rotateY(-2deg); filter:brightness(1.18); }
+  #gameScreen { isolation:isolate; perspective:1400px; }
+  #gameScreen:before { z-index:0; background:radial-gradient(ellipse at 50% 45%,#9db9cf1c,transparent 55%),linear-gradient(135deg,#b9d5f00a,transparent 34%,#0009),repeating-linear-gradient(0deg,#c3ced008 0 1px,transparent 1px 5px); }
+  #gameScreen:after { content:""; position:absolute; inset:0; z-index:0; pointer-events:none; background:radial-gradient(ellipse at 50% 45%,transparent 25%,#02050bb3 100%); }
+  .map-shell { transform:rotateX(1.3deg) translateZ(0); transform-style:preserve-3d; border-color:#aa9a7e; box-shadow:0 36px 100px #000e,0 0 0 1px #d9e9ff22,inset 0 0 0 3px #d0a06b66,inset 0 0 0 7px #2c1d14; }
+  .map-shell:after { content:""; position:absolute; inset:0; z-index:8; pointer-events:none; background:linear-gradient(115deg,#eaf5ff17,transparent 23%,transparent 68%,#0005),radial-gradient(ellipse at 50% 0%,#fff2d012,transparent 60%); mix-blend-mode:screen; }
+  .plank-floor { box-shadow:inset 0 0 55px #160f0be0,inset 0 0 0 2px #d2a36a55,0 0 30px #b9d7f00a; }
+  .portal { transform:translateZ(18px); transform-style:preserve-3d; border-color:#d4e4f2; box-shadow:0 0 0 3px #151b21,0 12px 0 #000a,0 20px 30px #0008,inset 0 0 24px #000,inset 0 0 0 3px #ffffff22,0 0 35px #82caff28; }
+  .portal:after { content:""; position:absolute; inset:17%; border-radius:50%; background:conic-gradient(from 0deg,transparent,#9ce8ff55,transparent 30%,#d9c5ff55,transparent 68%,#a4e7ff55,transparent); filter:blur(5px); animation:orbitSpin 9s linear infinite; pointer-events:none; }
+  .portal:hover { transform:translateY(-5px) scale(1.08) translateZ(26px); filter:brightness(1.3); box-shadow:0 0 0 3px #151b21,0 14px 0 #0009,0 25px 35px #0009,inset 0 0 25px #000,0 0 50px #9edcff77; }
+  .portal span,.portal small { position:relative; z-index:2; text-shadow:0 2px 5px #000,0 0 10px #bde6ff55; }
+  #matchScreen { isolation:isolate; overflow:hidden; background:radial-gradient(ellipse at 50% 18%,#d2e6a01c 0%,transparent 32%),radial-gradient(ellipse at 12% 12%,#f8d88e1c 0%,transparent 30%),radial-gradient(ellipse at 80% 75%,#3ecb6c13 0%,transparent 35%),linear-gradient(180deg,#253c2d 0%,#13251a 70%,#08120c 100%); }
+  #matchScreen:before { content:""; position:absolute; inset:0; z-index:1; pointer-events:none; background:radial-gradient(ellipse at 50% 40%,transparent 28%,#020b05a8 100%),linear-gradient(180deg,#fff1d40d,transparent 20%,transparent 72%,#0007); }
+  #matchScreen:after { content:""; position:absolute; z-index:1; inset:0; pointer-events:none; opacity:.45; background:repeating-linear-gradient(115deg,transparent 0 90px,#d7f6c407 91px 92px,transparent 93px 160px); mix-blend-mode:screen; }
+  .grassland { filter:saturate(1.12) contrast(1.04); box-shadow:0 28px 70px #000d,0 0 0 1px #e1edbb66,inset 0 0 0 2px #d4c39a66,inset 0 0 65px #07160da8; }
+  .grassland:before { background-size:17px 13px,23px 19px,31px 29px,100% 100%; }
+  .match-path-svg { filter:drop-shadow(0 5px 2px #07130cbb) drop-shadow(0 0 4px #ffe2a322); }
+  .match-path-soft-edge { stroke:#e4d4a5; stroke-width:18; opacity:.5; filter:blur(2px); }
+  .match-path-edge { stroke:#3d2a1c; stroke-width:14.5; }
+  .match-path-dirt { stroke:#b88a5b; stroke-width:11.7; }
+  .match-path-cobble { stroke:#78664f; stroke-width:8.8; opacity:1; }
+  .match-path-grit { stroke:#f5d8a1; opacity:.82; }
+  .match-decor { filter:drop-shadow(0 5px 3px #061b0b88); }
+  .match-rock { filter:drop-shadow(0 5px 3px #06150caa); }
+  .placed-tower { transform:translateZ(10px); filter:drop-shadow(0 4px 3px #06160b99); }
+  .enemy-unit { filter:drop-shadow(0 2px 3px #050a05bb); }
+  .enemy-body { box-shadow:0 2px 0 #6f1717,0 0 12px #ff3b3555,0 0 20px #ff3b3518; }
+  .tower-range-ring { border-color:#fff4ad; box-shadow:0 0 0 1px #13251a99,0 0 20px #e9ff7c66,inset 0 0 22px #f6ffab20; }
+  .match-money { border-color:#ffe49a; box-shadow:0 0 22px #ffcf6540,0 5px 18px #0009,inset 0 1px 0 #ffffff30; }
+  .match-header .match-name { border:1px solid #cde5ad; box-shadow:0 0 20px #a8f1781a,0 5px 18px #0007; }
+  .tower-shop-button { box-shadow:inset 0 1px 0 #ffffff30,0 4px 0 #0c120d,0 9px 18px #0009,0 0 18px #f5d38a10; }
+  @keyframes planetFloat { 0%,100%{margin-top:0;filter:brightness(.95)} 50%{margin-top:-12px;filter:brightness(1.12)} }
+  @keyframes orbitSpin { to { transform:rotate(360deg); } }
+  @keyframes portalGlow { 0%,100%{filter:brightness(.94)} 50%{filter:brightness(1.22)} }
+  .portal { animation:gatePulse 5s ease-in-out infinite,portalGlow 6s ease-in-out infinite; }
+  @media (prefers-reduced-motion: reduce) { #titleScreen:after,.title-content:before,.portal:after,.portal { animation:none; } }
+  @media (max-width:700px) { #titleScreen:after { width:95vw; right:-43%; opacity:.65; } .title-content { max-width:min(390px,92vw); } }
+
+
+  /* V8 QUALITY PASS: richer materials and lighting using inexpensive CSS gradients/shadows */
+  :root { --gold-hi:#fff0bb; --gold-mid:#c9a56b; --forest:#1a3824; --forest-hi:#8fc66c; }
+  button { -webkit-tap-highlight-color:transparent; }
+  .small-button, .back-button {
+    border:1px solid #cbd5df; border-bottom:3px solid #525b66;
+    border-radius:7px; color:#f7fbff;
+    background:linear-gradient(180deg,#667585 0%,#35414f 52%,#222b35 100%);
+    box-shadow:inset 0 1px 0 #ffffff55,0 3px 0 #10151b,0 8px 18px #0008;
+    text-shadow:0 1px 2px #0008; transition:filter .15s,transform .15s;
+  }
+  .small-button:hover, .back-button:hover { filter:brightness(1.18); transform:translateY(-1px); }
+  #titleScreen {
+    background:radial-gradient(ellipse at 68% 40%,#35516a 0%,#1a2a3b 25%,#0c1420 54%,#05080e 100%);
+  }
+  #titleScreen:before { opacity:.38; }
+  #titleScreen:after {
+    background:
+      radial-gradient(ellipse at 32% 24%,#e4f5ff80 0 1%,transparent 11%),
+      radial-gradient(ellipse at 35% 30%,#92c8ee 0%,#426c8f 18%,#213f5c 35%,#111f33 50%,#0a101b 58%,transparent 59%),
+      radial-gradient(ellipse at 37% 32%,transparent 0 48%,#b4e0ff8c 49% 49.5%,transparent 50%),
+      linear-gradient(140deg,transparent 45%,#90c6f011 46%,transparent 68%);
+    border-color:#b6ddff55;
+    box-shadow:inset -42px -22px 75px #000e,inset 20px 12px 48px #d8f0ff35,0 0 95px #66b7ff28;
+  }
+  .title-content {
+    position:relative; padding:clamp(20px,3vw,32px); border:1px solid #9dc5e044; border-radius:14px;
+    background:linear-gradient(145deg,#142336eF,#0b111beF 72%);
+    box-shadow:0 26px 70px #000b,inset 0 1px 0 #ffffff26,inset 0 -25px 50px #02060b88;
+  }
+  .eyebrow { color:#b8d9f0; text-shadow:0 0 16px #76c5ff40; }
+  h1 { color:#f3f8ff; text-shadow:0 2px 0 #3e5872,0 5px 0 #111d2b,0 12px 28px #000,0 0 24px #8ed2ff22; }
+  .title-button {
+    border:1px solid #9cb8d1; border-bottom:4px solid #243b51; border-radius:8px;
+    background:linear-gradient(180deg,#526d85 0%,#30465b 48%,#192b3d 100%);
+    box-shadow:inset 0 1px 0 #ffffff55,inset 0 -12px 20px #08121d66,0 4px 0 #080d14,0 12px 22px #0008;
+  }
+  .title-button span { color:#d1e2ef; }
+  .title-button:hover { border-color:#d4efff; box-shadow:inset 0 1px 0 #ffffff70,0 4px 0 #080d14,0 14px 30px #000a,0 0 24px #7dc9ff22; }
+  #gameScreen { background:radial-gradient(ellipse at 50% 28%,#617180 0%,#303d4a 32%,#141b24 72%,#070a0f 100%); }
+  .map-shell {
+    border-radius:12px; border-width:14px;
+    background:linear-gradient(#674426,#674426) padding-box,repeating-linear-gradient(0deg,#444c55 0 14px,#9aa3aa 14px 17px,#2a3139 17px 22px) border-box;
+    box-shadow:0 34px 85px #000e,0 0 0 1px #d4e6f533,inset 0 0 0 3px #d8b27b99,inset 0 0 0 8px #261a12;
+  }
+  .plank-floor {
+    background-color:#81532e;
+    background-image:repeating-linear-gradient(0deg,transparent 0 51px,#452a17 52px 55px,#b47d48 56px 58px),repeating-linear-gradient(90deg,#a66f3e 0 117px,#5b3820 118px 123px,#d09a5e 124px 126px),linear-gradient(135deg,#d3a66c33,transparent 38%,#140d0840);
+    box-shadow:inset 0 0 0 2px #d5a66b77,inset 0 0 35px #170e08d9,0 0 20px #f6d7a111;
+  }
+  .portal {
+    border:7px solid #c5d2dc;
+    background:radial-gradient(circle at 50% 50%,#101820 0 39%,#182a38 41% 49%,#75b4d2 50% 52%,#394d5c 54% 62%,#a5b7c4 64% 68%,#2a3947 70% 76%,#a5b5c2 78% 82%,#1a2530 84%);
+    box-shadow:inset 0 0 0 2px #eaf7ff55,inset 0 0 25px #000e,0 4px 0 #131b23,0 13px 0 #0009,0 22px 30px #0009,0 0 24px #8bd9ff35;
+  }
+  .portal:before { border:2px dashed #d5efff; opacity:.72; }
+  .portal:after { filter:none; background:conic-gradient(from 0deg,transparent,#a9eaff70,transparent 30%,#e2d0ff55,transparent 68%,#a4e7ff70,transparent); }
+  #pathsScreen {
+    background:radial-gradient(ellipse at 50% 38%,#526b7d 0%,#24394b 28%,#111d2b 61%,#05090f 100%);
+    overflow:hidden;
+  }
+  #pathsScreen:before { content:""; position:absolute; inset:0; pointer-events:none; background:radial-gradient(ellipse at 50% 100%,#b5d6f31b,transparent 48%),linear-gradient(180deg,#d8f0ff08,transparent 40%,#0007); }
+  .paths-hint { color:#d5e7f6; font-weight:800; letter-spacing:.12em; text-shadow:0 2px 5px #000; }
+  .money-circle, .price-circle {
+    color:#fff8df; border-color:#f0d49a;
+    background:radial-gradient(circle at 30% 20%,#fff1b2 0%,#d5a94d 22%,#916225 58%,#4b321a 100%);
+    box-shadow:inset 0 2px 0 #fff8d9,inset 0 -9px 16px #3a230d88,0 4px 0 #322315,0 12px 26px #000a,0 0 22px #f7ce6c26;
+    text-shadow:0 2px 3px #43280a;
+  }
+  .price-circle { border-width:4px; }
+  .money-circle:hover, .price-circle:hover { filter:brightness(1.13); box-shadow:inset 0 2px 0 #fff8d9,0 4px 0 #322315,0 15px 30px #000b,0 0 28px #f7ce6c45; }
+  .money-circle.claimed { background:radial-gradient(circle at 30% 20%,#d5ffd4,#5fcb70 35%,#28783b 70%,#153f25); border-color:#d2ffd4; }
+  #inventoryScreen { background:#111923; color:#f4f7fb; }
+  .inventory-map {
+    background:radial-gradient(ellipse at 50% 25%,#53697a 0%,#283947 36%,#141e29 72%,#080d13 100%);
+  }
+  .inventory-map:before { opacity:.22; background-image:linear-gradient(#b7d8ee22 1px,transparent 1px),linear-gradient(90deg,#b7d8ee22 1px,transparent 1px); background-size:34px 34px; }
+  .inventory-topbar { background:linear-gradient(180deg,#33495b,#1a2937 65%,#111b26); border-bottom:3px solid #6f91a8; box-shadow:0 8px 24px #0008,inset 0 1px 0 #ffffff22; }
+  .inventory-heading { color:#f3f8ff; text-shadow:0 2px 0 #182b3b,0 4px 12px #000; }
+  .inventory-grid { border-color:#8ca9bc; background:linear-gradient(145deg,#314554eF,#17232eeF); box-shadow:0 18px 36px #0008,inset 0 1px 0 #ffffff24,inset 0 0 0 2px #d7edff18; }
+  .inventory-grid-cell { background:linear-gradient(145deg,#536a7a,#2e414f); border-color:#7b98ac; box-shadow:inset 0 1px 0 #ffffff30,inset 0 -7px 10px #10192288,0 3px 0 #0a1118; }
+  .inventory-slot { color:#edf6ff; border-color:#8ba7b9; background:linear-gradient(145deg,#526c7d,#263b4b); box-shadow:inset 0 1px 0 #ffffff3d,inset 0 -8px 12px #0b131c99,0 4px 0 #090f15,0 10px 20px #0007; }
+  .inventory-slot.filled { color:#efffea; border-color:#a9d69a; background:linear-gradient(145deg,#6e9d76,#2e593d); }
+  .inventory-label { color:#e1eff8; text-shadow:0 2px 6px #000; }
+  #matchScreen { background:radial-gradient(ellipse at 50% 18%,#b7d98a 0%,#55784d 28%,#263f2c 58%,#0a150d 100%); }
+  #matchScreen:before { background:radial-gradient(ellipse at 50% 42%,transparent 32%,#020b05a0 100%),linear-gradient(180deg,#fff7d42b,transparent 24%,transparent 75%,#0008); }
+  #matchScreen:after { opacity:.22; mix-blend-mode:normal; }
+  .grassland {
+    border:6px solid #8d7048; border-radius:12px;
+    background-color:#3c9f42;
+    background-image:radial-gradient(ellipse at 18% 15%,#b0e76b 0%,transparent 22%),radial-gradient(ellipse at 80% 75%,#176c35 0%,transparent 30%),radial-gradient(ellipse at 54% 42%,#62bd4d 0%,transparent 46%),repeating-linear-gradient(26deg,#eaffc00b 0 2px,transparent 2px 8px),linear-gradient(135deg,#65b94b,#399b40 56%,#28753a);
+    box-shadow:0 30px 65px #000c,0 0 0 2px #d7c79a88,inset 0 0 0 3px #d6c79a99,inset 0 0 45px #0a3616a8;
+  }
+  .grassland:before { opacity:.28; }
+  .match-path-svg { filter:drop-shadow(0 6px 2px #102013bb); }
+  .match-path-soft-edge { stroke:#e9d9ad; stroke-width:19; opacity:.68; filter:none; }
+  .match-path-edge { stroke:#48301e; stroke-width:15.5; }
+  .match-path-dirt { stroke:#bd8a52; stroke-width:12.3; }
+  .match-path-cobble { stroke:#806b52; stroke-width:9.1; stroke-dasharray:.18 1.35; }
+  .match-path-grit { stroke:#f5dfb3; stroke-width:1.1; opacity:.9; }
+  .match-path-track { stroke:#e9c992; opacity:.68; }
+  .match-decor { background:radial-gradient(ellipse at 30% 15%,#c4eb7b,#5d9d43 54%,#285e30 100%); border-radius:45% 48% 42% 40%; box-shadow:inset 0 3px 0 #e0f6a2, inset 0 -5px 0 #22542a,0 4px 0 #174b2b,0 7px 10px #10291799; filter:none; }
+  .match-rock { background:linear-gradient(145deg,#e1e2d0 0%,#a2ad9a 33%,#6c7c6b 69%,#3f5142 100%); border:2px solid #53664e; box-shadow:inset 0 3px 0 #f1f0dc,0 4px 0 #25492d,0 8px 10px #10261788; filter:none; }
+  .cave-entrance, .cave-end { border-color:#4a5d48; background:linear-gradient(145deg,#d1d5bd 0%,#8d9a80 35%,#556c50 72%,#273f30 100%); box-shadow:inset 0 3px 0 #f2f1d9,inset 0 -5px 0 #263b2c,0 4px 0 #244a2d,0 9px 15px #07170c99; filter:none; }
+  .cave-entrance:before, .cave-end:before { border-color:#52684f; background:linear-gradient(145deg,#17251b,#344b36 70%,#101a14); box-shadow:inset 0 0 12px #000c; }
+  .player-avatar { border-color:#f3e5ff; box-shadow:0 3px 0 #2b173b,0 0 0 3px #2b173b,0 0 16px #d4a6ff88; }
+  .placed-tower { border-color:#f4d59d; background:radial-gradient(circle at 30% 20%,#ffe0a2 0%,#c68b4c 28%,#85552d 65%,#442714 100%); box-shadow:inset 0 2px 0 #fff1c6,0 4px 0 #392316,0 0 0 3px #315a34,0 7px 12px #10231599; filter:none; }
+  .placed-tower.soldier-tower { background:radial-gradient(circle at 30% 20%,#f0ffd8 0%,#9acb87 26%,#527c50 67%,#1e3c2a 100%); box-shadow:inset 0 2px 0 #f1ffe1,0 4px 0 #1d3824,0 0 0 3px #315b35,0 7px 12px #10231599; }
+  .enemy-body { background:radial-gradient(ellipse at 30% 15%,#ffb09a 0%,#f05248 25%,#c4262b 62%,#71131b 100%); border-color:#711c1b; box-shadow:inset 0 1px 0 #ffd1b8,0 3px 0 #68151a,0 0 8px #ff5a4440; }
+  .enemy-body:before { background:radial-gradient(circle at 30% 25%,#ffe0c4,#d7a082 72%,#7b3e35); box-shadow:inset 0 1px 0 #fff0d6; }
+  .tower-shop-button { border-color:#d8bf8a; background:linear-gradient(180deg,#7e6949 0%,#4c4a36 45%,#202a21 100%); box-shadow:inset 0 1px 0 #fff4d555,inset 0 -10px 15px #10160f88,0 4px 0 #10170f,0 9px 18px #0009; }
+  .tower-shop-button:hover { filter:brightness(1.16); transform:translateY(-2px); }
+  .tower-detail { border-color:#d5c49b; background:linear-gradient(145deg,#39443b,#18221a 70%,#0c120e); box-shadow:inset 0 1px 0 #ffffff24,0 18px 40px #000d; }
+  .match-money, .match-name, .match-stats, .move-help, .match-note { backdrop-filter:none; background:linear-gradient(180deg,#354c3ceF,#17281def); border-color:#b7d89b; box-shadow:inset 0 1px 0 #ffffff28,0 5px 0 #101a12,0 9px 18px #0007; }
+  .match-money { background:linear-gradient(180deg,#4a4a2a,#1d291b); border-color:#f7dfa0; }
+  .match-quickbar { background:linear-gradient(180deg,#3d5140,#17271c); border-color:#d2dfb7; box-shadow:inset 0 1px 0 #ffffff30,0 7px 0 #0a130d,0 15px 28px #0009; }
+  .tower-range-ring { background:radial-gradient(circle,#f4ff9c09 0%,#d7ff6d0d 70%,#fff4a024 100%); border:2px dashed #fff3a8; box-shadow:0 0 10px #e9ff7c30,inset 0 0 12px #f6ffab10; }
+  .arrow-projectile { box-shadow:0 0 4px #ffedc0; }
+  .soldier-bullet, .sniper-bullet { box-shadow:0 0 7px #b8ff65,0 0 2px #fff; }
+  .win-card { background:linear-gradient(145deg,#304a32,#142519 68%,#09120c); border-color:#f0d995; box-shadow:inset 0 1px 0 #ffffff2b,0 25px 70px #000d,0 0 30px #c4e89125; }
+  .modal { background:linear-gradient(145deg,#3d5260,#1b2934 65%,#0c131b); border-color:#aac5d5; box-shadow:inset 0 1px 0 #ffffff2b,0 25px 70px #000d; }
+  .modal-backdrop { background:#03080dd9; }
+  /* Keep visual polish inexpensive: avoid large blur layers and constant decorative animation. */
+  .match-money,.match-name,.match-stats,.move-help,.match-note { backdrop-filter:none; }
+  #titleScreen:after { animation-duration:16s; }
+  .title-content:before { animation-duration:60s; }
+  .portal { animation:gatePulse 6s ease-in-out infinite; }
+  .portal:after { animation:none; }
+  @media (max-width:700px) {
+    .title-content { background:linear-gradient(145deg,#142336f5,#0b111bf5 72%); }
+    .inventory-grid { gap:6px; padding:9px; }
+    .grassland { border-width:4px; }
+  }
+  @media (prefers-reduced-motion: reduce) { #titleScreen:after,.title-content:before,.portal,.portal:after { animation:none !important; } }
+
+
+  /* Larger playable field + less overly generous road collision margins. */
+  #matchScreen { padding:0; }
+  .grassland {
+    width:min(96vw,170.5vh);
+    aspect-ratio:16/9;
+    height:auto;
+    max-width:calc(100vw - 16px);
+    max-height:calc(100vh - 16px);
+  }
+  .match-path-svg { width:100%; height:100%; inset:0; left:0; top:0; transform:none; }
+  @media (max-width:700px) {
+    .grassland { width:calc(100vw - 12px); max-width:calc(100vw - 12px); max-height:calc(100vh - 12px); }
+    .tower-shop { left:8px; bottom:calc(7vh + 72px); }
+    .tower-detail { left:90px; bottom:calc(7vh + 72px); }
+  }
+
+
+  /* v10: narrower roads and wider buildable grass strips; lightweight CSS only. */
+  .match-path-soft-edge { stroke-width: 9px !important; opacity: .32 !important; filter: none !important; }
+  .match-path-edge { stroke-width: 7px !important; }
+  .match-path-dirt { stroke-width: 5.5px !important; }
+  .match-path-cobble { stroke-width: 4px !important; opacity: .75 !important; }
+  .match-path-grit { stroke-width: .7px !important; }
+  .match-path-track { stroke-width: .6px !important; opacity: .6 !important; }
+  @media (max-width: 700px) {
+    .match-path-soft-edge { stroke-width: 8px !important; }
+    .match-path-edge { stroke-width: 6px !important; }
+    .match-path-dirt { stroke-width: 4.7px !important; }
+    .match-path-cobble { stroke-width: 3.4px !important; }
+  }
+</style>
+</head>
+<body>
+  <main id="titleScreen" class="screen active">
+    <div class="title-content">
+      <div class="eyebrow">A new world begins</div>
+      <h1>METRIC<br>TOWER DEFENSE</h1>
+      <button class="title-button" id="pathsButton">PATHS <span>Enter the path menu</span></button>
+      <button class="title-button" id="gameButton">GAME <span>Enter the arena map</span></button>
+      <button class="title-button" id="inventoryButton">INVENTORY <span>View your units</span></button>
+    </div>
+  </main>
+
+  <main id="gameScreen" class="screen">
+    <div class="map-shell">
+      <div class="plank-floor"></div>
+      <div class="map-header">
+        <div class="map-title">ARENA GATES</div>
+        <button class="small-button" id="mapBack">← TITLE</button>
+      </div>
+      <div class="player-avatar" id="playerAvatar" aria-label="Your purple avatar"></div>
+      <div class="move-help">WASD / ARROWS TO MOVE</div>
+      <div class="circle-grid" id="circleGrid">
+        <button class="portal" data-circle="1"><span>GATE 1</span><small>WALK IN</small></button>
+        <button class="portal" data-circle="4"><span>GATE 4</span><small>WALK IN</small></button>
+        <button class="portal" data-circle="2"><span>GATE 2</span><small>WALK IN</small></button>
+        <button class="portal" data-circle="5"><span>GATE 5</span><small>WALK IN</small></button>
+        <button class="portal" data-circle="3"><span>GATE 3</span><small>WALK IN</small></button>
+        <button class="portal" data-circle="6"><span>GATE 6</span><small>WALK IN</small></button>
+      </div>
+    </div>
+  </main>
+
+  <main id="pathsScreen" class="screen">
+    <button class="small-button back-button" id="pathsBack">← TITLE</button>
+    <div class="paths-hint" id="pathsHint">CLICK THE CIRCLE TO CLAIM A FREE UNIT</div>
+    <div class="paths-options" id="pathsOptions">
+      <button class="price-circle" id="price100" aria-label="Soldier unit costs 100 dollars"><span>SOLDIER</span><small>$100</small></button>
+      <button class="price-circle" id="price200" aria-label="Sniper unit costs 200 dollars"><span>SNIPER</span><small>$200</small></button>
+    </div>
+    <button class="money-circle" id="freeUnitButton" aria-label="Claim free Crossbow unit">0$</button>
+  </main>
+
+  <main id="matchScreen" class="screen">
+    <div class="grassland" id="grassland">
+      <span class="match-decor" style="left:8%;top:20%"></span><span class="match-decor" style="left:23%;top:68%;transform:scale(.7)"></span><span class="match-decor" style="right:10%;top:25%;transform:scale(1.2)"></span><span class="match-decor" style="right:22%;top:73%;transform:scale(.8)"></span><span class="match-decor" style="left:13%;top:83%;transform:scale(.6)"></span><span class="match-decor" style="right:8%;top:57%;transform:scale(.65)"></span>
+      <span class="match-rock" style="left:18%;top:38%"></span><span class="match-rock" style="right:15%;top:43%;transform:scale(1.15)"></span><span class="match-rock" style="left:32%;top:17%;transform:scale(.7)"></span><span class="match-rock" style="right:31%;top:83%;transform:scale(.8)"></span>
+    <svg class="match-path-svg" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+        <path class="match-path-soft-edge" d="M -2 10 L 82 10 L 82 29 L 12 29 L 12 46 L 97 46 L 97 63 L 25 63 L 25 80 L 82 80 L 82 94"/>
+        <path class="match-path-edge" d="M -2 10 L 82 10 L 82 29 L 12 29 L 12 46 L 97 46 L 97 63 L 25 63 L 25 80 L 82 80 L 82 94"/>
+        <path class="match-path-dirt" d="M -2 10 L 82 10 L 82 29 L 12 29 L 12 46 L 97 46 L 97 63 L 25 63 L 25 80 L 82 80 L 82 94"/>
+        <path class="match-path-cobble" d="M -2 10 L 82 10 L 82 29 L 12 29 L 12 46 L 97 46 L 97 63 L 25 63 L 25 80 L 82 80 L 82 94"/>
+        <path class="match-path-grit" d="M -2 10 L 82 10 L 82 29 L 12 29 L 12 46 L 97 46 L 97 63 L 25 63 L 25 80 L 82 80 L 82 94"/>
+        <path class="match-path-track" d="M -2 10 L 82 10 L 82 29 L 12 29 L 12 46 L 97 46 L 97 63 L 25 63 L 25 80 L 82 80 L 82 94"/>
+      </svg>
+      <div class="cave-entrance" aria-label="Rock entrance"></div>
+      <div class="cave-end" aria-label="End path rocks"></div>
+      <div class="cave-health"><span>200 HEALTH</span><div class="cave-health-track"><div class="cave-health-fill"></div></div></div>
+      <div class="player-avatar" id="matchAvatar" aria-label="Your purple avatar"></div>
+      <div class="placement-marker" id="placementMarker"></div>
+      <div id="placedTowers"></div>
+    </div>
+    <div class="tower-shop"><button id="crossbowShopButton" class="tower-shop-button" type="button"><span class="crossbow-badge"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M7 15 Q24 25 41 15 L37 21 Q24 29 11 21 Z" fill="#d6b58a" stroke="#4b2b16" stroke-width="2.5"/><path d="M24 20 L24 38 M18 38 L30 38 M21 30 L27 30" stroke="#4b2b16" stroke-width="4" stroke-linecap="round"/><path d="M10 17 L38 17" stroke="#f3dfbd" stroke-width="1.5"/></svg></span><span>CROSSBOW</span><small>PLACE: $100</small></button><button id="soldierShopButton" class="tower-shop-button" type="button" style="display:none"><span class="crossbow-badge" style="background:#426b47;border-color:#b6d79a">♟</span><span>SOLDIER</span><small>PLACE: $200</small></button><button id="sniperShopButton" class="tower-shop-button" type="button" style="display:none"><span class="crossbow-badge" style="background:#58616e;border-color:#c4d3e5">⌖</span><span>SNIPER</span><small>PLACE: $300</small></button></div>
+    <section class="tower-detail" id="towerDetail" aria-live="polite"><h3>CROSSBOW</h3><div class="detail-level" id="detailLevel">LEVEL 1</div><div class="detail-stat"><span>Damage</span><strong id="detailDamage">50 / hit</strong></div><div class="detail-stat"><span>Attack speed</span><strong id="detailSpeed">1.0 sec</strong></div><div class="detail-stat"><span>Range</span><strong id="detailRange">8</strong></div><div class="next-upgrade" id="detailNext">NEXT UPGRADE<br>Damage +50<br>Attack speed improves</div><button class="detail-action" id="detailAction" type="button">PLACE CROSSBOW · $100</button></section>
+
+    <div class="match-money" id="matchMoney">MONEY: $0</div>
+    <div class="match-header"><div class="match-name">GRASSLANDS</div><button class="small-button" id="matchBack">← MAP</button></div>
+    <div class="match-note" id="matchDetails">GRASSLANDS · CHOOSE EASY MODE TO START</div>
+    <div class="match-stats" id="matchStats">WAVE 1 · KILLS 0/10 · UNITS 0/30</div>
+    <button class="skip-wave" id="skipWaveButton" type="button">SKIP WAVE ⏭</button>
+    <div class="match-quickbar" id="matchQuickbar" aria-label="Equipped towers for this match"></div>
+  </main>
+
+  <main id="inventoryScreen" class="screen">
+    <div class="inventory-map"></div>
+    <div class="inventory-topbar"><div class="inventory-heading">UNIT INVENTORY</div></div>
+    <button class="small-button back-button" id="inventoryBack">← TITLE</button>
+    <div class="inventory-grid" id="inventoryGrid" aria-label="Inventory grid"></div>
+    <div class="inventory-label">QUICK EQUIP SLOTS</div>
+    <div class="mini-inventory" id="miniInventory" aria-label="Five unit slots"></div>
+  </main>
+
+  <div id="winsMoney"><span>WINS MONEY</span><strong id="winsMoneyValue">$0</strong></div>
+  <div id="winOverlay"><div class="win-card"><h2>YOU WIN EASY MODE 1x!</h2><p>The boss is defeated and all enemies are frozen.<br><strong>Reward: +$50 WINS MONEY</strong></p><p id="winCountdown">In 5 seconds, teleporting to lobby...</p></div></div>
+  <div class="modal-backdrop" id="difficultyModal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <div class="modal">
+      <h2 id="modalTitle">JOIN GATE</h2>
+      <p>Choose your difficulty.</p>
+      <div class="difficulty-list">
+        <button class="difficulty easy" data-difficulty="Easy Mode">EASY MODE</button>
+        <button class="difficulty normal" data-difficulty="Normal Mode">NORMAL MODE</button>
+        <button class="difficulty hard" data-difficulty="Hard Mode">HARD MODE</button>
+      </div>
+      <div class="modal-actions"><button class="small-button" id="cancelJoin">CANCEL</button></div>
+    </div>
+  </div>
+  <div id="notice" role="status"></div>
+
+<script>
+(() => {
+  const screens = {
+    title: document.getElementById('titleScreen'),
+    game: document.getElementById('gameScreen'),
+    paths: document.getElementById('pathsScreen'),
+    inventory: document.getElementById('inventoryScreen'),
+    match: document.getElementById('matchScreen')
+  };
+  function showScreen(name) {
+    Object.values(screens).forEach(screen => screen.classList.remove('active'));
+    screens[name].classList.add('active');
+    document.getElementById('winsMoney').style.display = name === 'title' ? 'block' : 'none';
+    closeModal();
+  }
+  document.getElementById('pathsButton').addEventListener('click', () => showScreen('paths'));
+  document.getElementById('gameButton').addEventListener('click', () => { playerX = 0.5; playerY = 0.5; placePlayer(); lastTriggeredGate = 0; showScreen('game'); });
+  document.getElementById('inventoryButton').addEventListener('click', () => { renderInventory(); showScreen('inventory'); });
+  document.getElementById('inventoryBack').addEventListener('click', () => showScreen('title'));
+  document.getElementById('mapBack').addEventListener('click', () => showScreen('title'));
+  document.getElementById('pathsBack').addEventListener('click', () => showScreen('title'));
+
+  const SAVE_KEY = 'metricTowerDefenseSave_v1';
+  const defaultSave = { ownedUnits: [], equippedUnits: [], claimedFreeCrossbow: false, claimedPrices: [], winsMoney: 0 };
+  let saveData = loadSave();
+  function loadSave() {
+    try {
+      const parsed = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null');
+      if (!parsed || typeof parsed !== 'object') return structuredClone(defaultSave);
+      return {
+        ownedUnits: Array.isArray(parsed.ownedUnits) ? parsed.ownedUnits.filter(x => typeof x === 'string') : [],
+        equippedUnits: Array.isArray(parsed.equippedUnits) ? parsed.equippedUnits.filter(x => typeof x === 'string').slice(0,5) : [],
+        claimedFreeCrossbow: Boolean(parsed.claimedFreeCrossbow),
+        claimedPrices: Array.isArray(parsed.claimedPrices) ? parsed.claimedPrices.filter(x => typeof x === 'string') : [],
+        winsMoney: Number.isFinite(parsed.winsMoney) ? Math.max(0, parsed.winsMoney) : 0
+      };
+    } catch { return { ...defaultSave, ownedUnits: [], equippedUnits: [], claimedPrices: [] }; }
+  }
+  function saveGame() {
+    try { localStorage.setItem(SAVE_KEY, JSON.stringify(saveData)); }
+    catch { showNotice('Saving is unavailable in this browser tab.'); }
+  }
+  const miniInventory = document.getElementById('miniInventory');
+  const inventoryGrid = document.getElementById('inventoryGrid');
+  const matchQuickbar = document.getElementById('matchQuickbar');
+  const grassland = document.getElementById('grassland');
+  const matchAvatar = document.getElementById('matchAvatar');
+  const placementMarker = document.getElementById('placementMarker');
+  const placedTowers = document.getElementById('placedTowers');
+  let selectedTower = '';
+  let focusedTower = null;
+  let matchAvatarPos = { x: 0.10, y: 0.13 };
+  let placedTowerData = [];
+  let matchHeldKeys = new Set();
+  function unitMarkup(unit) {
+    const icon = unit === 'Crossbow'
+      ? '<span class="crossbow-badge" aria-label="Crossbow unit"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M7 15 Q24 25 41 15 L37 21 Q24 29 11 21 Z" fill="#d6b58a" stroke="#4b2b16" stroke-width="2.5"/><path d="M24 20 L24 38 M18 38 L30 38 M21 30 L27 30" stroke="#4b2b16" stroke-width="4" stroke-linecap="round"/><path d="M10 17 L38 17" stroke="#f3dfbd" stroke-width="1.5"/></svg></span>'
+      : unit === 'Soldier' ? '<span class="crossbow-badge" style="background:#426b47;border-color:#b6d79a;color:#e2ffd6">♟</span>'
+      : unit === 'Sniper' ? '<span class="crossbow-badge" style="background:#58616e;border-color:#c4d3e5;color:#eef5ff">⌖</span>'
+      : '<span class="crossbow-badge">?</span>';
+    return '<div class="unit-art-wrap">' + icon + '<small>' + unit + '</small></div>';
+  }
+  function renderQuickbar(container, className) {
+    container.innerHTML = '';
+    for (let i = 0; i < 5; i++) {
+      const unit = saveData.equippedUnits[i];
+      const slot = document.createElement('div');
+      slot.className = className + (unit ? ' filled' : '');
+      slot.innerHTML = unit ? unitMarkup(unit) : '<span>＋<small>EMPTY ' + (i + 1) + '</small></span>';
+      if (container === matchQuickbar) {
+        slot.dataset.unit = unit || '';
+        if (unit && unit === selectedTower) slot.classList.add('selected');
+        slot.addEventListener('click', () => {
+          if (!unit) { selectedTower = ''; placementMarker.style.display = 'none'; showNotice('Equip a tower in Inventory first.'); return; }
+          selectedTower = selectedTower === unit ? '' : unit;
+          document.getElementById('towerDetail').classList.remove('open');
+          placementMarker.style.display = selectedTower ? 'block' : 'none';
+          renderInventory();
+          showNotice(selectedTower ? unit + ' selected — click grass to place it.' : 'Tower placement cancelled.');
+        });
+      }
+      container.appendChild(slot);
+    }
+  }
+  function renderInventory() {
+    inventoryGrid.innerHTML = '';
+    const soldierShop = document.getElementById('soldierShopButton');
+    if (soldierShop) soldierShop.style.display = saveData.ownedUnits.includes('Soldier') ? 'flex' : 'none';
+    const sniperShop = document.getElementById('sniperShopButton');
+    if (sniperShop) sniperShop.style.display = saveData.ownedUnits.includes('Sniper') ? 'flex' : 'none';
+    for (let i = 0; i < 24; i++) {
+      const unit = saveData.ownedUnits[i];
+      if (unit) {
+        const cell = document.createElement('button');
+        cell.className = 'owned-unit';
+        cell.innerHTML = unitMarkup(unit);
+        cell.title = 'Click to equip ' + unit;
+        cell.addEventListener('click', () => equipUnit(unit));
+        inventoryGrid.appendChild(cell);
+      } else {
+        const cell = document.createElement('div');
+        cell.className = 'inventory-grid-cell';
+        inventoryGrid.appendChild(cell);
+      }
+    }
+    renderQuickbar(miniInventory, 'inventory-slot');
+    renderQuickbar(matchQuickbar, 'match-slot');
+  }
+  function equipUnit(unit) {
+    if (saveData.equippedUnits.includes(unit)) {
+      showNotice(unit + ' is already equipped.');
+      return;
+    }
+    if (saveData.equippedUnits.length >= 5) {
+      showNotice('All five quick slots are full.');
+      return;
+    }
+    saveData.equippedUnits.push(unit);
+    saveGame();
+    renderInventory();
+    showNotice(unit + ' equipped!');
+  }
+  function showNotice(message) {
+    notice.textContent = message;
+    notice.classList.add('show');
+    clearTimeout(noticeTimer);
+    noticeTimer = setTimeout(() => notice.classList.remove('show'), 2400);
+  }
+  renderInventory();
+  const freeUnitButton = document.getElementById('freeUnitButton');
+  const pathsOptions = document.getElementById('pathsOptions');
+  const pathsHint = document.getElementById('pathsHint');
+  if (saveData.claimedFreeCrossbow) {
+    freeUnitButton.classList.add('claimed');
+    pathsOptions.classList.add('visible');
+    pathsHint.textContent = 'FREE UNIT CLAIMED · MORE UNITS AHEAD';
+  }
+  freeUnitButton.addEventListener('click', () => {
+    freeUnitButton.classList.add('claimed');
+    pathsOptions.classList.add('visible');
+    pathsHint.textContent = 'FREE UNIT CLAIMED · MORE UNITS AHEAD';
+    if (!saveData.claimedFreeCrossbow) {
+      if (!saveData.ownedUnits.includes('Crossbow')) saveData.ownedUnits.push('Crossbow');
+      saveData.claimedFreeCrossbow = true;
+      saveGame();
+      renderInventory();
+      showNotice('Crossbow unlocked! Open Inventory and click it to equip.');
+    } else {
+      showNotice('Crossbow already unlocked — equip it in Inventory.');
+    }
+  });
+  function updateWinsMoney(){ document.getElementById('winsMoneyValue').textContent = '$' + saveData.winsMoney; }
+  updateWinsMoney();
+  function buyPathUnit(unit, cost){
+    if(saveData.ownedUnits.includes(unit)){ showNotice(unit + ' is already unlocked.'); return; }
+    if(saveData.winsMoney < cost){ showNotice(`You need $${cost} WINS MONEY to unlock ${unit}.`); return; }
+    saveData.winsMoney -= cost; saveData.ownedUnits.push(unit); saveData.claimedPrices.push(unit); saveGame(); updateWinsMoney(); renderInventory(); showNotice(`${unit} unlocked!`);
+  }
+  document.getElementById('price100').addEventListener('click', () => buyPathUnit('Soldier',100));
+  document.getElementById('price200').addEventListener('click', () => buyPathUnit('Sniper',200));
+  document.getElementById('matchBack').addEventListener('click', () => { matchRunning=false; showScreen('game'); });
+
+  const modal = document.getElementById('difficultyModal');
+  const modalTitle = document.getElementById('modalTitle');
+  const playerAvatar = document.getElementById('playerAvatar');
+  const mapShell = document.querySelector('.map-shell');
+  const circleGrid = document.getElementById('circleGrid');
+  let selectedGate = 1;
+  let playerX = 0.5, playerY = 0.5;
+  let lastTriggeredGate = 0;
+  const heldKeys = new Set();
+  function placePlayer() {
+    playerAvatar.style.left = (playerX * 100) + '%';
+    playerAvatar.style.top = (playerY * 100) + '%';
+  }
+  function triggerGate(portal) {
+    selectedGate = Number(portal.dataset.circle);
+    modalTitle.textContent = 'GATE ' + selectedGate;
+    modal.classList.add('open');
+    lastTriggeredGate = selectedGate;
+  }
+  function checkGateCollision() {
+    if (modal.classList.contains('open')) return;
+    const player = playerAvatar.getBoundingClientRect();
+    const px = player.left + player.width / 2;
+    const py = player.top + player.height / 2;
+    let overlapping = false;
+    for (const portal of document.querySelectorAll('.portal')) {
+      const r = portal.getBoundingClientRect();
+      const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+      const radius = Math.min(r.width, r.height) * .5 + 12;
+      if (Math.hypot(px - cx, py - cy) < radius) {
+        overlapping = true;
+        const gate = Number(portal.dataset.circle);
+        if (gate !== lastTriggeredGate) triggerGate(portal);
+        break;
+      }
+    }
+    if (!overlapping) lastTriggeredGate = 0;
+  }
+  function movePlayerFrame(dt) {
+    if (!screens.game.classList.contains('active') || modal.classList.contains('open') || heldKeys.size === 0) return;
+    let dx = 0, dy = 0;
+    if (heldKeys.has('arrowup') || heldKeys.has('w')) dy -= 1;
+    if (heldKeys.has('arrowdown') || heldKeys.has('s')) dy += 1;
+    if (heldKeys.has('arrowleft') || heldKeys.has('a')) dx -= 1;
+    if (heldKeys.has('arrowright') || heldKeys.has('d')) dx += 1;
+    if (!dx && !dy) return;
+    const magnitude = Math.hypot(dx, dy) || 1;
+    dx /= magnitude; dy /= magnitude;
+    const rect = mapShell.getBoundingClientRect();
+    const radiusX = 16 / rect.width, radiusY = 16 / rect.height;
+    const speed = (heldKeys.has('shift') ? 310 : 225); // pixels per second
+    playerX = Math.max(radiusX, Math.min(1 - radiusX, playerX + (dx * speed * dt / rect.width)));
+    playerY = Math.max(radiusY, Math.min(1 - radiusY, playerY + (dy * speed * dt / rect.height)));
+    placePlayer();
+    checkGateCollision();
+  }
+  document.querySelectorAll('.portal').forEach(portal => {
+    portal.addEventListener('click', () => triggerGate(portal));
+  });
+  function closeModal() { modal.classList.remove('open'); }
+  placePlayer();
+  let previousFrameTime = 0;
+  function movementLoop(timestamp) {
+    if (!previousFrameTime) previousFrameTime = timestamp;
+    const dt = Math.min((timestamp - previousFrameTime) / 1000, 0.035);
+    previousFrameTime = timestamp;
+    movePlayerFrame(dt);
+    requestAnimationFrame(movementLoop);
+  }
+  requestAnimationFrame(movementLoop);
+  document.addEventListener('keydown', e => {
+    const key = e.key.toLowerCase();
+    if (['arrowup','arrowdown','arrowleft','arrowright','w','a','s','d','shift'].includes(key)) {
+      if (key !== 'shift') e.preventDefault();
+      heldKeys.add(key);
+    }
+  });
+  document.addEventListener('keyup', e => heldKeys.delete(e.key.toLowerCase()));
+  window.addEventListener('blur', () => heldKeys.clear());
+  document.getElementById('cancelJoin').addEventListener('click', closeModal);
+  modal.addEventListener('click', e => { if (e.target === modal) closeModal(); });
+
+  let noticeTimer;
+  const notice = document.getElementById('notice');
+  document.querySelectorAll('.difficulty').forEach(button => {
+    button.addEventListener('click', () => {
+      const difficulty = button.dataset.difficulty;
+      closeModal();
+      clearInterval(winCountdownTimer); document.getElementById('winOverlay').classList.remove('open'); bossSpawned=false; matchWon=false;
+      matchDifficulty = difficulty; matchRunning = difficulty === 'Easy Mode'; wave=1; kills=0; killsThisWave=0; money=100; updateMoney(); gateHealth=200; enemies.forEach(e=>e.el.remove()); enemies=[]; arrows=[]; enemyLayer.innerHTML=''; arrowLayer.innerHTML=''; enemySpawnTimer=0; document.querySelector('.cave-health-fill').style.width='100%'; document.querySelector('.cave-health span').textContent='200 HEALTH';
+      document.getElementById('matchDetails').textContent = difficulty === 'Easy Mode' ? `GRASSLANDS · EASY MODE · RED SHIELD SOLDIERS INCOMING` : `GRASSLANDS · ${difficulty.toUpperCase()} · ENEMY WAVES NOT ADDED YET`; 
+      matchAvatarPos = { x: 0.09, y: 0.14 };
+      placeMatchAvatar();
+      placedTowerData = []; placedTowers.innerHTML = ''; focusedTower=null; selectedTower = ''; placementMarker.style.display = 'none'; document.getElementById('towerDetail').classList.remove('open'); updateMatchStats();
+      renderInventory();
+      showScreen('match');
+    });
+  });
+  function placeMatchAvatar() {
+    matchAvatar.style.left = (matchAvatarPos.x * 100) + '%';
+    matchAvatar.style.top = (matchAvatarPos.y * 100) + '%';
+  }
+  function pointIsOnPath(x, y) {
+    // Approximate the winding dirt route; towers must be placed on nearby grass, not on the road.
+    const segments = [ [[-.02,.10],[.76,.10]], [[.82,.10],[.82,.23]], [[.82,.29],[.18,.29]], [[.12,.29],[.12,.40]], [[.12,.46],[.91,.46]], [[.97,.46],[.97,.57]], [[.97,.63],[.31,.63]], [[.25,.63],[.25,.74]], [[.25,.80],[.76,.80]], [[.82,.80],[.82,.94]] ];
+    for (const seg of segments) {
+      const [[x1,y1],[x2,y2]]=seg;
+      const dx=x2-x1, dy=y2-y1, denom=dx*dx+dy*dy;
+      const t=Math.max(0,Math.min(1,((x-x1)*dx+(y-y1)*dy)/(denom||1)));
+      if (Math.hypot(x-(x1+t*dx),y-(y1+t*dy)) < .032) return true;
+    }
+    return false;
+  }
+  let matchDifficulty = 'Easy Mode';
+  let wave = 1, kills = 0, killsThisWave = 0, gateHealth = 200, enemies = [], arrows = [], enemySpawnTimer = 0, matchRunning = false, money = 0;
+  let bossSpawned=false, bossData=null, matchWon=false, winCountdownTimer=null;
+  function spawnBoss(){ if(bossSpawned || matchWon)return; bossSpawned=true; enemySpawnTimer=0; const el=document.createElement('div'); el.className='boss-unit'; el.innerHTML='<div class="boss-health"><div class="boss-health-fill"></div></div>'; enemyLayer.appendChild(el); bossData={progress:0,hp:1000,maxHp:1000,el,dead:false,boss:true}; enemies.push(bossData); showNotice('WAVE 10 BOSS! 1000 HEALTH!'); }
+  function winEasyMode(){ if(matchWon)return; matchWon=true; matchRunning=false; enemies.forEach(e=>{e.frozen=true;}); saveData.winsMoney=(saveData.winsMoney||0)+50; saveGame(); updateWinsMoney(); document.getElementById('winOverlay').classList.add('open'); let remaining=5; document.getElementById('winCountdown').textContent=`In ${remaining} seconds, teleporting to lobby...`; winCountdownTimer=setInterval(()=>{remaining--; if(remaining<=0){clearInterval(winCountdownTimer);document.getElementById('winOverlay').classList.remove('open');showScreen('title');showNotice('Returned to lobby. Your WINS MONEY is saved.');}else document.getElementById('winCountdown').textContent=`In ${remaining} seconds, teleporting to lobby...`;},1000); }
+  const enemyLayer = document.createElement('div'); enemyLayer.id = 'enemyLayer'; enemyLayer.style.cssText = 'position:absolute;inset:0;pointer-events:none;z-index:5;'; grassland.appendChild(enemyLayer);
+  const arrowLayer = document.createElement('div'); arrowLayer.id = 'arrowLayer'; arrowLayer.style.cssText = 'position:absolute;inset:0;pointer-events:none;z-index:6;'; grassland.appendChild(arrowLayer);
+  const route = [[-.02,.10],[.76,.10],[.82,.10],[.82,.23],[.82,.29],[.18,.29],[.12,.29],[.12,.40],[.12,.46],[.91,.46],[.97,.46],[.97,.57],[.97,.63],[.31,.63],[.25,.63],[.25,.74],[.25,.80],[.76,.80],[.82,.80],[.82,.94]];
+  function addPlacedTower(x,y) {
+    const unit=selectedTower || 'Crossbow';
+    const soldierCount=placedTowerData.filter(t=>t.unit==='Soldier').length;
+    if(unit==='Soldier' && soldierCount>=20){ showNotice('Soldier limit reached: 20/20.'); return; }
+    if (placedTowerData.length >= 30) { showNotice('Unit limit reached: 30/30.'); return; }
+    const placeCost=unit==='Soldier'?200:unit==='Sniper'?300:100;
+    if(money<placeCost){showNotice(`You need $${placeCost} in-game money to place a ${unit}.`);return;}
+    money-=placeCost; updateMoney();
+    const tower=document.createElement('button');
+    tower.className='placed-tower'+(unit==='Soldier'?' soldier-tower':''); tower.style.left=(x*100)+'%'; tower.style.top=(y*100)+'%';
+    const range=unit==='Sniper'?18:10;
+    tower.innerHTML='<span class="tower-range-ring"></span>'+unitMarkup(unit)+'<span class="tower-level">1</span>';
+    tower.title=unit==='Soldier'?'Soldier · 20 damage every 0.3 seconds · range 10':unit==='Sniper'?'Sniper · 100 damage every 1.2 seconds · range 18':'Crossbow tower · click to view stats';
+    const data={x,y,unit,level:1,nextShot:0,range,element:tower};
+    setTowerRangeRing(data);
+    focusedTower=data; updateTowerDetail(); document.getElementById('towerDetail').classList.remove('open');
+    tower.addEventListener('click',(ev)=>{
+      ev.stopPropagation();
+      focusedTower=data; updateTowerDetail();
+      document.getElementById('towerDetail').classList.add('open');
+    });
+    placedTowers.appendChild(tower); placedTowerData.push(data); updateMatchStats();
+  }
+  function updateMoney(){document.getElementById('matchMoney').textContent=`MONEY: $${money}`; updateTowerDetail();}
+  function updateTowerDetail(){
+    const panel=document.getElementById('towerDetail'); if(!panel)return;
+    const data=focusedTower; const unit=data?data.unit:(selectedTower||'Crossbow');
+    const level=data?data.level:1; const isSoldier=unit==='Soldier', isSniper=unit==='Sniper';
+    const damage=isSoldier?20+(level-1)*10:level*50;
+    const interval=isSoldier?[.3,.27,.24,.21][level-1]:[1,1,.85,.7,.55][level];
+    const range=data?data.range:(isSniper?18:10);
+    panel.querySelector('h3').textContent=unit.toUpperCase();
+    document.getElementById('detailLevel').textContent=data?`LEVEL ${level}${level>=4?' · MAX':''} · PLACED`:(isSoldier?'UNLOCKED UNIT':'LEVEL 1 · NOT PLACED');
+    document.getElementById('detailDamage').textContent=`${damage} / hit`;
+    document.getElementById('detailSpeed').textContent=`${interval.toFixed(2).replace(/0$/,'')} sec`;
+    document.getElementById('detailRange').textContent=range;
+    const next=document.getElementById('detailNext'), action=document.getElementById('detailAction');
+    if(!data){
+      if(isSoldier){next.innerHTML='<strong>SOLDIER ABILITIES</strong><br>20 damage per bullet every 0.30 seconds<br>Range: 10 (medium)<br>Fires rapid green bullets; camouflage-style unit.<br>Place it on grass for $200.';action.textContent='PLACE SOLDIER · $200';action.disabled=money<200;}
+      else if(isSniper){next.innerHTML='<strong>SNIPER ABILITIES</strong><br>100 damage per shot every 1.20 seconds<br>Long range: 18<br>Fires a fast, precise piercing-style shot at the furthest enemy in range.<br>Upgrades add +50 damage, +2 range, and faster shots.<br>Place it on grass for $300.';action.textContent='PLACE SNIPER · $300';action.disabled=money<300;}
+      else {next.innerHTML='<strong>BASE STATS</strong><br>Damage: 50 per hit<br>Attack interval: 1.00 sec<br>Range: 10<br><br>Place it on grass for $100.';action.textContent='PLACE CROSSBOW · $100';action.disabled=money<100;}
+      return;
+    }
+    if(level>=4){next.innerHTML=`<strong>MAX LEVEL</strong><br>Damage: ${damage} per hit<br>Attack interval: ${interval.toFixed(2)} seconds<br>Range: ${range}<br>No further upgrades available.`;action.textContent='MAX';action.disabled=true;}
+    else {
+      const cost=level*100, nextLevel=level+1;
+      const nextDamage=isSoldier?damage+10:isSniper?damage+50:nextLevel*50;
+      const nextInterval=isSoldier?[.3,.27,.24,.21][nextLevel-1]:isSniper?[1.2,1.1,1.0,.9][nextLevel-1]:[1,1,.85,.7,.55][nextLevel];
+      const nextRange=range+2;
+      next.innerHTML=`<strong>NEXT UPGRADE · $${cost}</strong><br>Damage: ${damage} → ${nextDamage} (+${isSoldier?10:50})<br>Attack interval: ${interval.toFixed(2)}s → ${nextInterval.toFixed(2)}s<br>Range: ${range} → ${nextRange} (+2)<br>${isSoldier?'Faster green bullets and stronger soldier attacks.':isSniper?'Heavier precision shots, faster firing, and longer range.':'More damage, faster attacks, and longer range.'}`;
+      action.textContent=`UPGRADE · $${cost}`;action.disabled=money<cost;
+    }
+  }
+  function setTowerRangeRing(data){
+    if(!data || !data.element) return;
+    const ring=data.element.querySelector('.tower-range-ring'); if(!ring)return;
+    const rect=grassland.getBoundingClientRect();
+    const diameter=(data.range/100)*rect.width*2;
+    ring.style.width=diameter+'px'; ring.style.height=diameter+'px';
+  }
+  document.getElementById('crossbowShopButton').addEventListener('click',()=>{selectedTower='Crossbow';focusedTower=null;document.getElementById('towerDetail').classList.remove('open');placementMarker.style.display='block';showNotice('Crossbow selected — click grass to place it for $100.');});
+  document.getElementById('soldierShopButton').addEventListener('click',()=>{if(!saveData.ownedUnits.includes('Soldier')){showNotice('Unlock Soldier from Paths first.');return;}focusedTower=null;selectedTower='Soldier';document.getElementById('towerDetail').classList.remove('open');updateTowerDetail();placementMarker.style.display='block';showNotice('Soldier selected — click grass to place it for $200 in-game money.');});
+  document.getElementById('sniperShopButton').addEventListener('click',()=>{if(!saveData.ownedUnits.includes('Sniper')){showNotice('Unlock Sniper from Paths first.');return;}focusedTower=null;selectedTower='Sniper';document.getElementById('towerDetail').classList.remove('open');updateTowerDetail();placementMarker.style.display='block';showNotice('Sniper selected — click grass to place it for $300 in-game money.');});
+  document.getElementById('matchScreen').addEventListener('click',e=>{
+    if(!e.target.closest('#towerDetail') && !e.target.closest('.tower-shop') && !e.target.closest('.placed-tower')) document.getElementById('towerDetail').classList.remove('open');
+  });
+  document.getElementById('detailAction').addEventListener('click',()=>{
+    if(!focusedTower){const unit=selectedTower||'Crossbow',cost=unit==='Soldier'?200:unit==='Sniper'?300:100;if(money<cost){showNotice(`You need $${cost} to place a ${unit}.`);return;} placementMarker.style.display='block'; showNotice(`${unit} selected — click grass to place it for $${cost}.`);return;}
+    const data=focusedTower; if(data.level>=4){updateTowerDetail();return;} const cost=data.level*100;
+    if(money<cost){showNotice(`You need $${cost} to upgrade this ${data.unit}.`);return;}
+    money-=cost;data.level++;data.nextShot=0;data.range+=2;data.element.querySelector('.tower-level').textContent=data.level;setTowerRangeRing(data);
+    const damage=data.unit==='Soldier'?20+(data.level-1)*10:data.unit==='Sniper'?100+(data.level-1)*50:data.level*50;
+    const interval=data.unit==='Soldier'?[.3,.27,.24,.21][data.level-1]:data.unit==='Sniper'?[1.2,1.1,1.0,.9][data.level-1]:[1,1,.85,.7,.55][data.level];
+    data.element.title=`${data.unit} Level ${data.level} · ${damage} damage · ${interval.toFixed(2)}s attack · range ${data.range}`;
+    updateMoney();showNotice(`${data.unit} upgraded to Level ${data.level}.`);
+  });
+  function updateMatchStats(){ const target=10+Math.max(0,wave-1)*2; const soldierCount=placedTowerData.filter(t=>t.unit==='Soldier').length; document.getElementById('matchStats').textContent=`WAVE ${wave} · KILLS ${killsThisWave}/${target} · UNITS ${placedTowerData.length}/30 · SOLDIERS ${soldierCount}/20`; updateMoney(); }
+  function spawnEnemy(){
+    const el=document.createElement('div'); el.className='enemy-unit'; el.innerHTML='<div class="enemy-health"><div class="enemy-health-fill"></div></div><div class="enemy-body"></div><div class="enemy-shield"></div>'; enemyLayer.appendChild(el);
+    const maxHp=100+Math.floor((wave-1)/5)*100;
+    enemies.push({progress:0,hp:maxHp,maxHp,el,dead:false});
+  }
+  function damageEnemy(enemy,damage){ if(enemy.dead || matchWon)return; enemy.hp-=damage; const fill=enemy.boss?enemy.el.querySelector('.boss-health-fill'):enemy.el.querySelector('.enemy-health-fill'); if(fill)fill.style.width=Math.max(0,enemy.hp/enemy.maxHp*100)+'%'; if(enemy.hp<=0){enemy.dead=true;enemy.el.remove();if(enemy.boss){enemies=enemies.filter(e=>!e.dead);enemies.forEach(e=>{e.frozen=true;e.el.style.filter='grayscale(1) brightness(1.5)';});winEasyMode();return;}kills++;killsThisWave++;money+=50;updateMoney();const target=10+Math.max(0,wave-1)*2;if(killsThisWave>=target && wave<10){wave++;killsThisWave=0;showNotice(`Wave ${wave}! Enemies are getting tougher in numbers.`);if(wave===10)spawnBoss();}updateMatchStats();} }
+  const routeLengths=[0]; for(let i=1;i<route.length;i++){routeLengths[i]=routeLengths[i-1]+Math.hypot(route[i][0]-route[i-1][0],route[i][1]-route[i-1][1]);} const routeTotalLength=routeLengths[routeLengths.length-1];
+  function routePosition(progress){ const d=Math.max(0,Math.min(1,progress))*routeTotalLength; let i=1; while(i<routeLengths.length-1 && routeLengths[i]<d)i++; const seg=routeLengths[i]-routeLengths[i-1]||1,t=(d-routeLengths[i-1])/seg; return {x:route[i-1][0]+(route[i][0]-route[i-1][0])*t,y:route[i-1][1]+(route[i][1]-route[i-1][1])*t}; }
+  function matchCombatLoop(dt){
+    if(!screens.match.classList.contains('active')||!matchRunning||matchDifficulty!=='Easy Mode')return;
+    enemySpawnTimer+=dt; const spawnInterval=wave===1?3.2:(3.2/3); if(wave<10 && enemySpawnTimer>=spawnInterval){enemySpawnTimer=0; if(wave===1){spawnEnemy();}else{spawnEnemy();spawnEnemy();spawnEnemy();}}
+    for(const enemy of [...enemies]){if(enemy.dead || enemy.frozen)continue;enemy.progress+=dt*(enemy.boss?0.012:0.025);const pos=routePosition(enemy.progress);enemy.el.style.left=(pos.x*100)+'%';enemy.el.style.top=(pos.y*100)+'%';if(enemy.progress>=1 && !enemy.boss){enemy.dead=true;enemy.el.remove();gateHealth=Math.max(0,gateHealth-20);const fill=document.querySelector('.cave-health-fill');fill.style.width=(gateHealth/200*100)+'%';document.querySelector('.cave-health span').textContent=gateHealth+' HEALTH';if(gateHealth===0){matchRunning=false;showNotice('The end rocks have been overrun! Choose Easy Mode again to restart.');}enemies=enemies.filter(e=>!e.dead);}}
+    const mapRect=grassland.getBoundingClientRect();
+    for(const tower of placedTowerData){if(!tower.element.isConnected)continue;tower.nextShot-=dt;if(tower.nextShot>0)continue;const range=tower.range;const candidates=enemies.filter(e=>{if(e.dead)return false;const ep=routePosition(e.progress);return Math.hypot((ep.x-tower.x)*mapRect.width,(ep.y-tower.y)*mapRect.height)<=range/100*mapRect.width;});const near=candidates.sort((a,b)=>{const pa=routePosition(a.progress),pb=routePosition(b.progress);return Math.hypot((pa.x-tower.x)*mapRect.width,(pa.y-tower.y)*mapRect.height)-Math.hypot((pb.x-tower.x)*mapRect.width,(pb.y-tower.y)*mapRect.height);})[0];if(!near)continue;const ep=routePosition(near.progress),sx=tower.x,sy=tower.y;const bullet=document.createElement('div');bullet.className=tower.unit==='Soldier'?'soldier-bullet':tower.unit==='Sniper'?'sniper-bullet':'arrow-projectile';bullet.style.left=(sx*100)+'%';bullet.style.top=(sy*100)+'%';const angle=Math.atan2((ep.y-sy)*mapRect.height,(ep.x-sx)*mapRect.width);bullet.style.transform=`rotate(${angle}rad)`;arrowLayer.appendChild(bullet);const distance=Math.hypot((ep.x-sx)*mapRect.width,(ep.y-sy)*mapRect.height)/mapRect.width;const travel=Math.min(.18,distance*.25);const damage=tower.unit==='Soldier'?20+(tower.level-1)*10:tower.unit==='Sniper'?100+(tower.level-1)*50:tower.level*50;setTimeout(()=>{bullet.remove();if(!near.dead)damageEnemy(near,damage);},Math.max(40,travel*1000));tower.nextShot=tower.unit==='Soldier'?[.3,.27,.24,.21][tower.level-1]:tower.unit==='Sniper'?[1.2,1.1,1.0,.9][tower.level-1]:[1,1,.85,.7,.55][tower.level];}
+    enemies=enemies.filter(e=>!e.dead); updateMatchStats();
+  }
+  document.getElementById('skipWaveButton').addEventListener('click', () => {
+    if (!screens.match.classList.contains('active') || !matchRunning) { showNotice('Start Easy Mode before skipping a wave.'); return; }
+    enemies.forEach(enemy => { enemy.dead = true; enemy.el.remove(); });
+    enemies = []; enemySpawnTimer = 0;
+    if (wave < 10) { wave++; killsThisWave = 0; showNotice(`Wave ${wave}! You skipped ahead.`); if(wave===10)spawnBoss(); }
+    else { showNotice('You are already on the final wave!'); }
+    updateMatchStats();
+  });
+  grassland.addEventListener('mousemove', e => {
+    const r=grassland.getBoundingClientRect();
+    const x=(e.clientX-r.left)/r.width, y=(e.clientY-r.top)/r.height;
+    placementMarker.style.left=(x*100)+'%'; placementMarker.style.top=(y*100)+'%';
+    if (selectedTower && screens.match.classList.contains('active')) placementMarker.style.display='block';
+  });
+  grassland.addEventListener('click', e => {
+    if (e.target.closest('.placed-tower') || e.target.closest('.tower-shop') || e.target.closest('.tower-detail') || e.target.closest('.match-header') || e.target.closest('.match-quickbar') || e.target.closest('.cave-end') || e.target.closest('.cave-entrance')) return;
+    if (!selectedTower) { showNotice('Select an equipped tower from the bottom bar first.'); return; }
+    const r=grassland.getBoundingClientRect();
+    const x=(e.clientX-r.left)/r.width, y=(e.clientY-r.top)/r.height;
+    if (pointIsOnPath(x,y)) { showNotice('Place towers on the grass beside the path.'); return; }
+    if (y > .91) { showNotice('Keep tower placement clear of the quickbar.'); return; }
+    addPlacedTower(x,y);
+  });
+  function moveMatchAvatar(dt) {
+    if (!screens.match.classList.contains('active') || matchHeldKeys.size===0) return;
+    let dx=0,dy=0;
+    if(matchHeldKeys.has('arrowup')||matchHeldKeys.has('w'))dy--;
+    if(matchHeldKeys.has('arrowdown')||matchHeldKeys.has('s'))dy++;
+    if(matchHeldKeys.has('arrowleft')||matchHeldKeys.has('a'))dx--;
+    if(matchHeldKeys.has('arrowright')||matchHeldKeys.has('d'))dx++;
+    const m=Math.hypot(dx,dy)||1; dx/=m; dy/=m;
+    const r=grassland.getBoundingClientRect(); const speed=170;
+    matchAvatarPos.x=Math.max(.025,Math.min(.975,matchAvatarPos.x+dx*speed*dt/r.width));
+    matchAvatarPos.y=Math.max(.025,Math.min(.88,matchAvatarPos.y+dy*speed*dt/r.height));
+    placeMatchAvatar();
+  }
+  let lastMatchFrame=0;
+  function matchLoop(ts){if(!lastMatchFrame)lastMatchFrame=ts;const dt=Math.min((ts-lastMatchFrame)/1000,.035);lastMatchFrame=ts;moveMatchAvatar(dt);matchCombatLoop(dt);requestAnimationFrame(matchLoop)}
+  window.addEventListener('resize',()=>placedTowerData.forEach(setTowerRangeRing));
+  requestAnimationFrame(matchLoop);
+  document.addEventListener('keydown', e => { const k=e.key.toLowerCase(); if(['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright'].includes(k) && screens.match.classList.contains('active')) { e.preventDefault(); matchHeldKeys.add(k); } });
+  document.addEventListener('keyup', e => matchHeldKeys.delete(e.key.toLowerCase()));
+  window.addEventListener('blur', () => matchHeldKeys.clear());
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape') closeModal();
+  });
+})();
+</script>
+</body>
+</html>

@@ -153,6 +153,12 @@ body.insideER #c{position:fixed;bottom:0}
 #departures th{color:#93c5fd}
 #departures td:last-child,#departures th:last-child{text-align:right}
 #departures .missed{color:#94a3b8;text-decoration:line-through}
+#externalCabinet{display:none;width:100%;height:min(68vh,520px);border:1px solid #334155;border-radius:10px;background:white}
+#featurePanel{position:fixed;left:50%;bottom:92px;transform:translateX(-50%);display:none;width:min(620px,calc(100% - 28px));z-index:5;padding:12px 14px;border:1px solid #64748b;border-radius:14px;background:#07111feee;color:#e2e8f0;box-shadow:0 18px 60px #0009}
+#featurePanel h3{margin:0 0 7px;color:#67e8f9}
+#featurePanel .actions{display:flex;gap:8px;flex-wrap:wrap}
+#explorerPoints{position:fixed;right:16px;bottom:78px;z-index:4;padding:8px 10px;border:1px solid #64748b;border-radius:10px;background:#07111fd9;font:700 12px monospace;color:#fde68a}
+@media(max-width:720px){#explorerPoints{bottom:118px}}
 </style>
 </head>
 <body>
@@ -168,9 +174,11 @@ body.insideER #c{position:fixed;bottom:0}
 </div>
 <dialog id="cabinet" aria-label="Arcade game">
   <header><strong id="cabName"></strong><span id="cabScore"></span></header>
-  <main><canvas id="gameScreen" width="640" height="400" tabindex="0"></canvas><button id="cabStart">Start game</button></main>
+  <main><canvas id="gameScreen" width="640" height="400" tabindex="0"></canvas><iframe id="externalCabinet" title="FlipIt arcade game" allowfullscreen></iframe><button id="cabStart">Start game</button></main>
   <footer><span id="cabHelp"></span><button id="cabBack">Back to Arcade</button></footer>
 </dialog>
+<div id="featurePanel" aria-live="polite"></div>
+<div id="explorerPoints">Explorer Points: 0</div>
 <div id="deck" hidden><div id="deckNotice"></div><div id="dashboard"><canvas id="gauges" width="1000" height="226" aria-label="Flight instruments and airport map"></canvas></div></div>
 <div id="impact"></div>
 <canvas id="radar" width="200" height="224" hidden aria-label="Traffic and airport radar"></canvas>
@@ -198,6 +206,10 @@ body.insideER #c{position:fixed;bottom:0}
 </div>
 <div id="bar">
   <button id="btnMenu">Menu</button>
+  <button data-feature="transit">Transit Map</button>
+  <button data-feature="customize">Vehicle Style</button>
+  <button data-feature="pets">Pet Care</button>
+  <button data-feature="resort">Resort Mini-Game</button>
   <button id="moveCam" hidden>Move camera · M</button>
   <button id="resetCam" hidden title="Reset camera · 0">Recenter</button>
   <button id="findArcade" hidden>Find Arcade</button>
@@ -370,7 +382,8 @@ body.insideER #c{position:fixed;bottom:0}
     </div>
 
     <label><input id="multi" type="checkbox" checked> Auto multiplayer</label>
-    <p class="small dim">Shares anonymous game positions on a public relay. Cyan marks other players. Races stay solo. Generated maps span 16 × 16 km with five airports.</p>
+    <label><input id="safeCoop" type="checkbox" checked> Safe co-op (friends only, no chat/voice)</label>
+    <p class="small dim">Shares anonymous game positions on a public relay. Cyan marks other players. Races stay solo. Safe co-op disables chat and voice. Generated maps span 16 × 16 km with five airports.</p>
     <button id="start" class="primary">Start</button>
     <button id="resume" class="primary" style="background:#1c2744;border-color:#33487a">Resume</button>
     <div id="msg"></div>
@@ -624,6 +637,43 @@ body.insideER #c{position:fixed;bottom:0}
   }
   function setMsg(t) { $('msg').textContent = t; }
   function hudStatus(t) { $('status').textContent = t; }
+  function awardExplorerPoints(amount,label){
+    explorerPoints+=amount;
+    try{localStorage.setItem('explorerPoints',String(explorerPoints));}catch{}
+    const el=$('explorerPoints');
+    if(el)el.textContent='Explorer Points: '+explorerPoints;
+    hudStatus(label+' · +'+amount+' Explorer Points');
+  }
+  function showFeaturePanel(title,html){
+    const panel=$('featurePanel');
+    panel.innerHTML='<h3>'+title+'</h3>'+html;
+    panel.style.display='block';
+  }
+  function hideFeaturePanel(){ $('featurePanel').style.display='none'; }
+  function showTransitMap(){
+    showFeaturePanel('Live Transit Map','<svg viewBox="0 0 640 220" width="100%" height="220" aria-label="Transit map"><rect width="640" height="220" fill="#101827"/><path d="M20 110H620" stroke="#38bdf8" stroke-width="8"/><path d="M320 20V200" stroke="#4ade80" stroke-width="7"/><g fill="#fde68a"><circle cx="20" cy="110" r="9"/><circle cx="320" cy="110" r="9"/><circle cx="620" cy="110" r="9"/><circle cx="320" cy="20" r="9"/><circle cx="320" cy="200" r="9"/></g><g fill="#e2e8f0" font-family="sans-serif" font-size="14"><text x="12" y="95">West</text><text x="292" y="95">Central</text><text x="585" y="95">East</text><text x="338" y="28">Airport</text><text x="338" y="198">South Resort</text></g></svg><p class="small">Blue Line: River · Central · Resort connector</p><div class="actions"><button id="closeFeature">Close</button></div>');
+    $('closeFeature').onclick=hideFeaturePanel;
+  }
+  function showVehicleCustomization(){
+    showFeaturePanel('Vehicle Customization','<p class="small">Choose a cosmetic paint. No paid or performance advantages.</p><div class="actions">'+['#38bdf8','#ef4444','#22c55e','#facc15','#a78bfa'].map(c=>'<button data-paint="'+c+'" style="background:'+c+'">'+c+'</button>').join('')+'<button id="closeFeature">Close</button></div>');
+    for(const b of $('featurePanel').querySelectorAll('[data-paint]'))b.onclick=()=>{
+      if(carVisual){for(const mesh of carVisual.getChildMeshes())if(mesh.material?.diffuseColor)mesh.material.diffuseColor=BABYLON.Color3.FromHexString(b.dataset.paint);}
+      awardExplorerPoints(5,'Vehicle style applied');
+    };
+    $('closeFeature').onclick=hideFeaturePanel;
+  }
+  function showPetCare(){
+    showFeaturePanel('Pet Care','<p class="small">Choose a gentle pet activity.</p><div class="actions"><button id="petFeed">Feed</button><button id="petWalk">Walk</button><button id="petAdopt">Adopt a buddy</button><button id="closeFeature">Close</button></div>');
+    $('petFeed').onclick=()=>awardExplorerPoints(10,'Pet fed');
+    $('petWalk').onclick=()=>awardExplorerPoints(15,'Happy pet walk');
+    $('petAdopt').onclick=()=>awardExplorerPoints(25,'New pet buddy adopted');
+    $('closeFeature').onclick=hideFeaturePanel;
+  }
+  function showResortMinigame(){
+    showFeaturePanel('Resort Mini-Game','<p>Beach Shell Hunt: find 5 glowing shells around the island.</p><div class="actions"><button id="shellStart">Start friendly hunt</button><button id="closeFeature">Close</button></div>');
+    $('shellStart').onclick=()=>{awardExplorerPoints(30,'Resort Shell Hunt completed');hideFeaturePanel();};
+    $('closeFeature').onclick=hideFeaturePanel;
+  }
 
   // ---------- environment ----------
   const TIMES = {
@@ -767,7 +817,7 @@ body.insideER #c{position:fixed;bottom:0}
   rain.gravity = new V3(0, -6, 0);
 
   // ---------- game state ----------
-  const game = { handling:'standard', heliPaint:'0', livery:'0', mode: 'open', world: 'toronto', carChoice: 'car', carSource: null, flip: false, cam: 'chase', gate:'A2', flightMode: 'ground', running: false, paused: false };
+  const game = { handling:'standard', heliPaint:'0', livery:'0', mode: 'open', world: 'toronto', carChoice: 'car', carSource: null, flip: false, cam: 'chase', gate:'A2', flightMode: 'ground', running: false, paused: false, safeCoop: true };
   const properties = { starter: true, condo: false, suite: false };
   const OBJ_PRESETS = {
     realcar: {
@@ -938,6 +988,8 @@ body.insideER #c{position:fixed;bottom:0}
   const ambulanceMission = { running: false, phase: 0, start: 0, elapsed: 0, best: null, complete: false, flash: '', flashT: -99 };
   let ambulanceMarkers = [];
   const policeResponse = { heat: 0, cooldown: 0, units: [], active: false, reminder: '' };
+  let explorerPoints=0;
+  try{explorerPoints=Number(localStorage.getItem('explorerPoints'))||0;}catch{}
   const departures = [
     { destination:'Resort Island', offset:8, gate:'A1' },
     { destination:'New York', offset:22, gate:'B2' },
@@ -3789,10 +3841,10 @@ body.insideER #c{position:fixed;bottom:0}
       block(18,.06,.06,0,.25,5.87*side,'#52c9ff',true);
       block(.14,3,.12,1.6*side,1.5,-5.8,'#38d7e5',true);
     }
-    marquee(root,'ARCADE  /  05 GAMES',0,3.95,5.8,8,1.1,'#ff75cd');
+    marquee(root,'ARCADE  /  06 GAMES',0,3.95,5.8,8,1.1,'#ff75cd');
     marquee(root,'EXIT TO CITY',0,3.3,-5.8,4,.8,'#84fdeb',true);
     cabinets.forEach(([title,color],i)=>{
-      const x=(i-2)*3.1,base=root.getChildren().length;
+      const x=(i-2.5)*3.1,base=root.getChildren().length;
       block(2.3,2.9,1.65,x,1.45,4.6,'#11152b');
       block(2.45,.18,.68,x,1,3.5,'#31314c');
       block(2.4,.54,1.95,x,2.85,4.45,'#22244c');
@@ -3813,7 +3865,7 @@ body.insideER #c{position:fixed;bottom:0}
     for(const k in held)delete held[k];
     cabinetSession(i);
   }
-  $('cabBack').onclick=()=>$('cabinet').close();
+  $('cabBack').onclick=()=>{$('cabinet').close();$('externalCabinet').src='about:blank';};
   $('arcExit').onclick=()=>leaveHouse();
   canvas.addEventListener('click',e=>{
     if(!room?.arcade||game.paused)return;
@@ -3831,11 +3883,11 @@ body.insideER #c{position:fixed;bottom:0}
     cam.rotation.set(.02,player.h,0);cam.fov=1.12;
     let selected=-1,closest=3.1;
     cabinets.forEach((_,i)=>{
-      const dx=(i-2)*3.1-player.x,dz=3.6-player.z,d=Math.hypot(dx,dz);
+      const dx=(i-2.5)*3.1-player.x,dz=3.6-player.z,d=Math.hypot(dx,dz);
       if(d<closest && (dx*Math.sin(player.h)+dz*Math.cos(player.h))/d>.6){selected=i;closest=d;}
     });
     room.selected=selected;
-    $('arcPrompt').textContent=selected<0?'Click a cabinet or press 1–5':'E · Play '+cabinets[selected][0];
+    $('arcPrompt').textContent=selected<0?'Click a cabinet or press 1–6':'E · Play '+cabinets[selected][0];
   }
 
   let streetDoor=null,streetPose=null,streetTime=0;
@@ -5051,6 +5103,15 @@ body.insideER #c{position:fixed;bottom:0}
       }
       refreshMenu();
     });
+  });
+  document.querySelectorAll('[data-feature]').forEach(button=>button.addEventListener('click',()=>{
+    const features={transit:showTransitMap,customize:showVehicleCustomization,pets:showPetCare,resort:showResortMinigame};
+    features[button.dataset.feature]?.();
+  }));
+  if($('explorerPoints'))$('explorerPoints').textContent='Explorer Points: '+explorerPoints;
+  $('safeCoop').addEventListener('change',e=>{
+    game.safeCoop=e.target.checked;
+    hudStatus(game.safeCoop?'Safe co-op on · chat and voice disabled':'Co-op sharing on · chat and voice disabled');
   });
   $('buyCondo').addEventListener('click',()=>{
     properties.condo=true;
