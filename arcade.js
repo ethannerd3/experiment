@@ -5,18 +5,34 @@ const cabinets=[
   ['PULSE GRID','#ff65ab','Click the glowing targets before they fade'],
   ['ORBIT HAUL','#72ffaf','A / D or drag to catch crystals and avoid red mines'],
   ['PRISM BREAK','#b39aff','A / D or drag to return the ball and break all tiles'],
-  ['FLIPIT','#79a8ff','Five-letter word game by Mike and Ike’s 1']
+  ['FLIPIT','#79a8ff','Five-letter word game by Mike and Ike’s 1'],
+  ['ENDLESS DOWNHILL','#f97316','Uploaded Ball Roll game'],
+  ['NEON BREAKOUT','#22d3ee','Uploaded Neon Breaker game'],
+  ['PURPLE CIRCLES','#c084fc','Uploaded Purple Circles game'],
+  ['METRIC TOWER DEFENSE','#4ade80','Uploaded Tower Defence game'],
+  ['NEW SKY','#60a5fa','Huge flight simulator · milottc.github.io/newsky']
 ];
 
 function cabinetSession(id){
   const [name,color,help]=cabinets[id];
-  if(id===5){
+  const externalGames={
+    5:{src:'https://mikeandikes1.github.io/flipit/',title:'FlipIt arcade game'},
+    6:{src:'ballroll.html',title:'Endless Downhill'},
+    7:{src:'neonbreaker.html',title:'Neon Breakout'},
+    8:{src:'purplecircles.html',title:'Purple Circle Game'},
+    9:{src:'towerdefence.html',title:'Metric Tower Defense'},
+    10:{src:'https://milottc.github.io/newsky/',title:'New Sky Flight Simulator'}
+  };
+  if(externalGames[id]){
     const panel=document.getElementById('cabinet'),screen=document.getElementById('gameScreen'),external=document.getElementById('externalCabinet'),again=document.getElementById('cabStart');
     panel.style.setProperty('--glow',color);
     document.getElementById('cabName').textContent=name;
     document.getElementById('cabHelp').textContent=help;
     screen.style.display='none';again.style.display='none';external.style.display='block';
-    external.src='https://mikeandikes1.github.io/flipit/';
+    if(id===10)external.style.height='78vh';
+    else external.style.height='min(68vh,520px)';
+    external.title=externalGames[id].title;
+    external.src=externalGames[id].src;
     panel.showModal();return;
   }
   const panel=document.getElementById('cabinet'),screen=document.getElementById('gameScreen');
