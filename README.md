@@ -60,6 +60,22 @@ subscription. No server code or build step is needed on GitHub Pages.
 
 Run the regression tests with Node.js 22+ using `node --test tests/*.cjs`.
 
+## Lake archipelago
+
+South of the city a large lake (`islands.js` holds its layout) surrounds five
+islands. **Palm Bay Resort** (hotels, pool courtyard, spa, market, beach club,
+volleyball court and a runway) and **Sunset Cay Resort** (lighthouse, beach
+bar, yoga deck, campfire, fireworks pad and overwater bungalows) are fully
+explorable; Pelican Rock, Turtle Shoal and Coral Spit are small islets.
+
+Choose **Start at Resort** to arrive on foot. Walk up to a sign or marker and
+press **E** to use it: swim laps, order food, light the lighthouse beacon,
+launch fireworks, wait for sunset or night and more. Most actions award
+Explorer Points. Pedestrians can't wade into deep water, so take the free
+passenger ferry from any pier (Mainland Harbour, both resort docks and the
+islets) or drive, boat or fly across. **Resort Mini-Game** starts a shell
+hunt for eight glowing shells scattered over the islands.
+
 ## Resus Bay 2
 
 Choose **Start at ER** to start on foot beside an ambulance outside Emergency.

@@ -267,7 +267,7 @@ body.insideER #c{position:fixed;bottom:0}
     </div>
 
     <button id="startArcade">Start at Arcade</button>
-    <button id="startER">✚ Start at ER</button><span class="dim small">Walk up to Emergency and press E to enter Resus Bay 2. Keyboard and mouse required.</span>
+    <button id="startResort">🏝 Start at Resort</button><button id="startER">✚ Start at ER</button><span class="dim small">Walk up to Emergency and press E to enter Resus Bay 2. Keyboard and mouse required.</span>
     <p id="railNote" class="dim" hidden>River Line · Five stations and a return journey. Stop within 9 m and press E to board. Get within 2 m for a streak bonus.</p>
     <p id="homeNote" class="dim" hidden>Look for a teal door and a gold porch light. Press E at the door to explore a house, then E to leave.</p>
     <div class="setting-card" id="propertyPanel" style="margin-top:14px">
@@ -394,6 +394,7 @@ body.insideER #c{position:fixed;bottom:0}
 <script src="arcade.js"></script>
 <script src="flight.js"></script>
 <script src="traffic.js"></script>
+<script src="islands.js"></script>
 <script>
 (function () {
   'use strict';
@@ -477,9 +478,7 @@ body.insideER #c{position:fixed;bottom:0}
   }
   let river = null, waterTime = 0;
   const resort = {
-    lakeX: 0, lakeZ: -3000, lakeR: 2200, islandR: 800,
-    mainlandFerry: { x: 0, z: -920 },
-    islandFerry: { x: 0, z: -2180 },
+    lakeX: archipelago.lake.x, lakeZ: archipelago.lake.z, lakeR: archipelago.lake.r,
     condo: { x: 650, z: -900 },
     petStore: { x: 560, z: -1050 }
   };
@@ -671,8 +670,11 @@ body.insideER #c{position:fixed;bottom:0}
     $('closeFeature').onclick=hideFeaturePanel;
   }
   function showResortMinigame(){
-    showFeaturePanel('Resort Mini-Game','<p>Beach Shell Hunt: find 5 glowing shells around the island.</p><div class="actions"><button id="shellStart">Start friendly hunt</button><button id="closeFeature">Close</button></div>');
-    $('shellStart').onclick=()=>{awardExplorerPoints(30,'Resort Shell Hunt completed');hideFeaturePanel();};
+    if(!isle){showFeaturePanel('Resort Shell Hunt','<p class="small">Start a game first. The shells are scattered over the lake islands to the south.</p><div class="actions"><button id="closeFeature">Close</button></div>');$('closeFeature').onclick=hideFeaturePanel;return;}
+    const total=isle.shells.length;
+    showFeaturePanel('Resort Shell Hunt','<p class="small">'+total+' glowing shells lie on Palm Bay Resort, Sunset Cay Resort and the three islets in the lake. Each is marked by a pink beam. Walk or drive close to collect it. '+(hunt.active?'Found '+hunt.found+' of '+total+'.':'Take the ferry from Mainland Harbour, or fly to the island airport.')+'</p><div class="actions"><button id="shellStart">'+(hunt.active?'Restart hunt':'Start friendly hunt')+'</button>'+(hunt.active?'<button id="shellStop">Stop</button>':'')+'<button id="closeFeature">Close</button></div>');
+    $('shellStart').onclick=startShellHunt;
+    if($('shellStop'))$('shellStop').onclick=stopShellHunt;
     $('closeFeature').onclick=hideFeaturePanel;
   }
 
@@ -1030,6 +1032,7 @@ body.insideER #c{position:fixed;bottom:0}
     policeResponse.units.forEach(unit => unit.dispose(false, true));
     policeResponse.units=[];policeResponse.active=false;policeResponse.heat=0;
     pets=[];ai = []; traffic = []; trains = []; pedestrians = [];
+    isle = null; hunt.active = false; hunt.found = 0;
     river = null;
     detailGroups.clear();
     if (world) world.dispose(false, false);
@@ -2761,16 +2764,23 @@ body.insideER #c{position:fixed;bottom:0}
     }
     for(let x=-7800;x<8000;x+=400)for(let z=-7800;z<8000;z+=400){
       if(Math.max(Math.abs(x),Math.abs(z))<1100)continue;
-      slab(x,z,392,394,0.04,crops[Math.floor(random()*5)]);
+      const crop=crops[Math.floor(random()*5)];
+      if(Math.hypot(x-archipelago.lake.x,z-archipelago.lake.z)<archipelago.lake.r+280)continue; // that's the lake now
+      slab(x,z,392,394,0.04,crop);
     }
     for(const side of [-1,1]){
       slab(side*3380,144,5240,18,0.1,asphalt);
-      slab(-192,side*3380,18,5240,0.1,asphalt);
+      if(side>0)slab(-192,side*3380,18,5240,0.1,asphalt);
+      else{ // the south highway stops at the lake shore and resumes on the far side
+        const lakeN=archipelago.lake.z+archipelago.lake.r+60, lakeS=archipelago.lake.z-archipelago.lake.r-60;
+        slab(-192,(-760+lakeN)/2,18,-760-lakeN,0.1,asphalt);
+        slab(-192,(-6000+lakeS)/2,18,lakeS+6000,0.1,asphalt);
+      }
       slab(side*6000,0,18,12200,0.1,asphalt);
       slab(0,side*6000,12000,18,0.1,asphalt);
       for(let i=800;i<6000;i+=48){
         slab(side*i,144,20,0.35,0.02,white,0.1);
-        slab(-192,side*i,0.35,20,0.02,white,0.1);
+        if(side>0||Math.abs(side*i-archipelago.lake.z)>archipelago.lake.r+60)slab(-192,side*i,0.35,20,0.02,white,0.1);
       }
     }
     for(const [name,x,z] of [['Eastport',5200,-600],['Westhaven',-5200,-600],['North Ridge',0,5400],['South Bay',0,-5400]]){
@@ -2802,37 +2812,21 @@ body.insideER #c{position:fixed;bottom:0}
   }
 
   function buildResortRegion() {
-    const lake = BABYLON.MeshBuilder.CreateDisc('southLake', { radius: resort.lakeR, tessellation: 96 }, scene);
-    lake.rotation.x = -Math.PI / 2;
-    lake.position.set(resort.lakeX, 0.14, resort.lakeZ);
-    lake.material = getWaterMat();
-    lake.parent = world;
-
-    const island = BABYLON.MeshBuilder.CreateDisc('resortIsland', { radius: resort.islandR, tessellation: 96 }, scene);
-    island.rotation.x = -Math.PI / 2;
-    island.position.set(resort.lakeX, 0.34, resort.lakeZ);
-    island.material = mat('#668b52', 0.03);
-    island.parent = world;
+    const cz = resort.lakeZ;
+    buildArchipelago();
 
     const runway = BABYLON.MeshBuilder.CreateGround('islandRunway', { width: 180, height: 1250 }, scene);
-    runway.position.set(0, 0.48, resort.lakeZ);
+    runway.position.set(0, 0.48, cz);
     runway.material = mat('#34383d', 0.02);
     runway.parent = world;
-    for (const z of [-300,-150,150,300]) part('runwayLight',1.2,0.12,1.2,-95,0.58,resort.lakeZ+z,emissiveMat('#fef3a6'),world);
-    for (const z of [-300,-150,150,300]) part('runwayLight',1.2,0.12,1.2,95,0.58,resort.lakeZ+z,emissiveMat('#fef3a6'),world);
-    box('islandAirportTerminal',48,12,26,-150,6,resort.lakeZ,facadeMat('#dce9f2',48,12),world);
+    for (const z of [-300,-150,150,300]) part('runwayLight',1.2,0.12,1.2,-95,0.58,cz+z,emissiveMat('#fef3a6'),world);
+    for (const z of [-300,-150,150,300]) part('runwayLight',1.2,0.12,1.2,95,0.58,cz+z,emissiveMat('#fef3a6'),world);
+    box('islandAirportTerminal',48,12,26,-150,6,cz,facadeMat('#dce9f2',48,12),world);
 
-    function terminal(name,x,z) {
-      box(name, 18, 7, 10, x, 3.5, z, facadeMat('#dfeaf2',18,7), world);
-      for (const dx of [-5,5]) part(name+'berth',2,0.8,14,x+dx,0.4,z+8,mat('#7d8791'),world);
-    }
-    terminal('mainlandFerryTerminal',resort.mainlandFerry.x,resort.mainlandFerry.z);
-    terminal('islandFerryTerminal',resort.islandFerry.x,resort.islandFerry.z);
-
-    for (const [x,z] of [[-420,-2780],[420,-2780],[-420,-3220],[420,-3220]]) {
+    for (const [x,z] of [[-420,cz+220],[420,cz+220],[-420,cz-220],[420,cz-220]]) {
       box('resortHotel',42,18,24,x,9,z,facadeMat('#dce8f1',42,18),world);
     }
-    box('islandSupermarket',38,10,28,-520,5,-3000,facadeMat('#f1c27a',38,10),world);
+    box('islandSupermarket',38,10,28,-520,5,cz,facadeMat('#f1c27a',38,10),world);
     box('mainlandSupermarket',34,9,26,450,4.5,-920,facadeMat('#efc66f',34,9),world);
     box('fireStation',34,11,26,-450,5.5,-920,facadeMat('#b91c1c',34,11),world);
     for (let k=0;k<2;k++) part('fireBay',10,5,0.3,-460+k*18,2.5,-906,mat('#7f1d1d'),world);
@@ -2870,6 +2864,523 @@ body.insideER #c{position:fixed;bottom:0}
     part('condoLobby',12,5,0.3,resort.condo.x,2.5,resort.condo.z+16.15,mat('#3f5868'),world);
   }
 
+  // ---------- southern lake: resort islands, islets, ferries ----------
+  let isle = null;
+  const hunt = { active: false, found: 0 };
+  let lakeMats = null;
+  function lakeMaterials() {
+    if (!lakeMats) {
+      const deep = new BABYLON.StandardMaterial('lakeDeep', scene);
+      deep.diffuseColor = C3(0.04, 0.34, 0.52); deep.specularColor = C3(0.9, 0.95, 1); deep.specularPower = 96;
+      const shallow = new BABYLON.StandardMaterial('lagoon', scene);
+      shallow.diffuseColor = C3(0.22, 0.8, 0.78); shallow.specularColor = C3(0.4, 0.4, 0.4); shallow.alpha = 0.68;
+      // Polygon offsets keep these near-coplanar layers (ground, lake, lagoon, land) from z-fighting at range.
+      deep.zOffset = -3; deep.zOffsetUnits = -3;
+      shallow.zOffset = -4; shallow.zOffsetUnits = -4;
+      lakeMats = { deep, shallow };
+    }
+    return lakeMats;
+  }
+  function discMesh(name, x, z, r, y, m) {
+    const d = BABYLON.MeshBuilder.CreateDisc(name, { radius: r, tessellation: r > 600 ? 160 : r > 200 ? 96 : 48, sideOrientation: BABYLON.Mesh.DOUBLESIDE }, scene);
+    d.rotation.x = Math.PI / 2; d.position.set(x, y, z); d.material = m; d.parent = world;
+    return d;
+  }
+  function ringMesh(name, x, z, r0, r1, y, m) {
+    const seg = r1 > 600 ? 160 : r1 > 200 ? 96 : 48, a = [], b = [];
+    for (let i = 0; i <= seg; i++) {
+      const t = i / seg * TAU, c = Math.cos(t), s = Math.sin(t);
+      a.push(new V3(c * r0, 0, s * r0)); b.push(new V3(c * r1, 0, s * r1));
+    }
+    const ring = BABYLON.MeshBuilder.CreateRibbon(name, { pathArray: [a, b], sideOrientation: BABYLON.Mesh.DOUBLESIDE }, scene);
+    ring.position.set(x, y, z); ring.material = m; ring.parent = world;
+    return ring;
+  }
+  const matrixAt = (x, y, z, s, ry) => BABYLON.Matrix.Compose(new V3(s, s, s), BABYLON.Quaternion.FromEulerAngles(0, ry, 0), new V3(x, y, z)).toArray();
+  function thin(master, material, list) {
+    const data = [];
+    for (const m of list) data.push(...m);
+    master.material = material; master.parent = world;
+    master.thinInstanceSetBuffer('matrix', new Float32Array(data), 16, true);
+    master.thinInstanceRefreshBoundingInfo();
+    return master;
+  }
+  function signPlane(text, x, y, z, rotY, w = 10, h = 2, color = '#fde68a') {
+    const px = 512, py = Math.round(512 * h / w);
+    const tex = new BABYLON.DynamicTexture('islandSign', { width: px, height: py }, scene, false);
+    const c = tex.getContext();
+    c.fillStyle = '#10202e'; c.fillRect(0, 0, px, py);
+    c.strokeStyle = color; c.lineWidth = 6; c.strokeRect(5, 5, px - 10, py - 10);
+    c.fillStyle = color; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = '700 ' + Math.round(py * 0.42) + 'px sans-serif';
+    c.fillText(text, px / 2, py / 2 + 2, px - 36);
+    tex.update();
+    const m = new BABYLON.StandardMaterial('islandSignMat', scene);
+    m.diffuseColor = BABYLON.Color3.Black(); m.specularColor = BABYLON.Color3.Black();
+    m.emissiveTexture = tex; m.backFaceCulling = false;
+    const p = BABYLON.MeshBuilder.CreatePlane('islandSign', { width: w, height: h }, scene);
+    p.position.set(x, y, z); p.rotation.y = rotY; p.material = m; p.parent = world;
+    p.onDisposeObservable.add(() => { tex.dispose(); m.dispose(); });
+    return p;
+  }
+  function standSign(text, x, z, rotY, w = 8, h = 1.8, color = '#fde68a') {
+    const lx = Math.cos(rotY), lz = -Math.sin(rotY);
+    for (const side of [-1, 1]) cyl('signPost', { diameter: 0.22, height: 3.4, tessellation: 8 }, x + lx * (w / 2 - 0.2) * side, archipelago.LAND_Y + 1.7, z + lz * (w / 2 - 0.2) * side, mat('#5b4129', 0.05), world);
+    return signPlane(text, x, archipelago.LAND_Y + 2.5, z, rotY, w, h, color);
+  }
+  function tikiBar(name, x, z, rot, len = 9) {
+    const root = new BABYLON.TransformNode(name, scene); root.parent = world; root.position.set(x, 0.34, z); root.rotation.y = rot;
+    const wood = mat('#8b5e34', 0.05), thatch = mat('#c9a35a', 0.02);
+    part(name + 'Counter', len, 1.15, 1.6, 0, 0.58, 0, wood, root);
+    part(name + 'Top', len + 0.4, 0.12, 2.1, 0, 1.2, 0, mat('#e0bf8a', 0.1), root);
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) cyl(name + 'Post', { diameter: 0.28, height: 3.4, tessellation: 8 }, sx * len / 2, 1.7, sz * 2.2, wood, root);
+    cyl(name + 'Roof', { diameterTop: 0.4, diameterBottom: len + 4.5, height: 2.7, tessellation: 14 }, 0, 4.75, 0, thatch, root);
+    for (let i = 0; i < 4; i++) cyl(name + 'Stool', { diameter: 0.55, height: 0.75, tessellation: 10 }, -len * 0.34 + i * len * 0.226, 0.38, 2.0, mat(['#e5484d', '#f59e0b', '#38bdf8', '#34d399'][i], 0.1), root);
+    const along = Math.abs(Math.sin(rot)) > 0.5;
+    addCollider(x, z, along ? 2.2 : len, along ? len : 2.2, 3.5, 0, 'building');
+    return root;
+  }
+  function lighthouse(x, z) {
+    const root = new BABYLON.TransformNode('lighthouse', scene); root.parent = world; root.position.set(x, 0.34, z);
+    const red = mat('#c8372d', 0.1), white = mat('#f4f1ea', 0.1);
+    let y = 0;
+    for (const [db, dt, h, m] of [[9, 8, 7, white], [8, 7.1, 7, red], [7.1, 6.3, 7, white], [6.3, 5.6, 7, red], [5.6, 5, 6, white]]) {
+      cyl('lighthouseBand', { diameterBottom: db, diameterTop: dt, height: h, tessellation: 24 }, 0, y + h / 2, 0, m, root); y += h;
+    }
+    cyl('lighthouseGallery', { diameter: 7, height: 0.5, tessellation: 24 }, 0, y + 0.25, 0, mat('#2f3a46', 0.1), root);
+    cyl('lighthouseLantern', { diameter: 3.6, height: 3, tessellation: 16 }, 0, y + 2, 0, emissiveMat('#fff2b0'), root);
+    cyl('lighthouseRoof', { diameterTop: 0.2, diameterBottom: 4.8, height: 2.4, tessellation: 16 }, 0, y + 4.7, 0, mat('#2f3a46', 0.1), root);
+    const pivot = new BABYLON.TransformNode('beaconPivot', scene); pivot.parent = root; pivot.position.y = y + 2;
+    const beamMat = emissiveMat('#fff4b8'); const beams = [];
+    for (const side of [-1, 1]) {
+      const b = part('beaconBeam', 150, 1.8, 1.8, side * 76, 0, 0, beamMat, pivot); b.visibility = 0.32; beams.push(b);
+    }
+    addCollider(x, z, 9, 9, y + 5, 0, 'building');
+    return { pivot, beams };
+  }
+  function addSpot(id, x, z, r, label, open, extra = {}) { isle.spots.push({ id, x, z, r, label, open, ...extra }); }
+  function showSpotPanel(spot, title, text, actions) {
+    isle.open = spot;
+    showFeaturePanel(title, '<p class="small">' + text + '</p><div class="actions">' + actions.map((a, i) => '<button data-act="' + i + '">' + a.label + '</button>').join('') + '<button id="closeFeature">Close</button></div>');
+    $('featurePanel').querySelectorAll('[data-act]').forEach(b => b.onclick = () => actions[+b.dataset.act].run());
+    $('closeFeature').onclick = () => { hideFeaturePanel(); isle.open = null; };
+    document.activeElement?.blur?.();
+  }
+  function perk(key, points, message, cooldown = 25) {
+    const now = performance.now() / 1000;
+    if (now < (isle.cool[key] || 0)) { hudStatus(message + ' · come back in a moment for more points'); return; }
+    isle.cool[key] = now + cooldown;
+    awardExplorerPoints(points, message);
+  }
+  function setTimeOfDay(time, message) {
+    env.time = time; syncEnvButtons(); applyEnv();
+    hudStatus(message);
+  }
+  function poolSplash(x, z) {
+    for (let i = 0; i < 20; i++) {
+      const a = i * TAU / 20;
+      fleck('foam', x + Math.cos(a) * 1.2, 0.5, z + Math.sin(a) * 1.2, Math.cos(a) * 3, 3 + Math.random() * 3, Math.sin(a) * 3, 0.8 + Math.random() * 0.5);
+    }
+  }
+  function launchFireworks() {
+    const pad = isle.firePad;
+    for (let i = 0; i < 6; i++) isle.fwQueue.push({ at: isle.clock + 0.4 + i * 1.1, x: pad.x + (Math.random() - 0.5) * 80, y: 55 + Math.random() * 30, z: pad.z + (Math.random() - 0.5) * 80, color: i % isle.fwMats.length });
+  }
+  function fireworkBurst(b) {
+    let used = 0;
+    for (const s of isle.sparks) {
+      if (s.life > 0) continue;
+      const a = Math.random() * TAU, e = Math.acos(2 * Math.random() - 1), sp = 12 + Math.random() * 10;
+      s.mesh.position.set(b.x, b.y, b.z);
+      s.vx = Math.sin(e) * Math.cos(a) * sp; s.vy = Math.cos(e) * sp; s.vz = Math.sin(e) * Math.sin(a) * sp;
+      s.life = s.max = 1.7 + Math.random() * 0.5; s.mesh.material = isle.fwMats[b.color]; s.mesh.setEnabled(true);
+      if (++used >= 22) break;
+    }
+  }
+  function openFerry(spot) {
+    const stop = spot.stop, dests = archipelago.stops.filter(s => s.id !== stop.id);
+    showSpotPanel(spot, 'Passenger ferry · ' + stop.name, 'Free water taxi between the mainland, both resort islands and the islets. Where to?',
+      dests.map(d => ({ label: d.name, run: () => ferryTo(d) })));
+  }
+  function ferryTo(stop) {
+    hideFeaturePanel(); isle.open = null;
+    player.x = stop.x; player.z = stop.z; player.h = stop.h; player.speed = 0;
+    hudStatus('Passenger ferry · arrived at ' + stop.name);
+    if (!isle.visited.has(stop.id)) { isle.visited.add(stop.id); awardExplorerPoints(5, 'New ferry stop'); }
+  }
+  function openSpotPanel(spot, title, text, actions) { showSpotPanel(spot, title, text, actions); }
+  function registerSpots() {
+    const A = (label, run) => ({ label, run });
+    const close = () => { hideFeaturePanel(); isle.open = null; };
+    const spots = {
+      lobby: s => openSpotPanel(s, 'Grand Palm Hotel', 'Your suite overlooks the lagoon. How would you like to spend the day?', [
+        A('Nap until sunset', () => { close(); setTimeOfDay('sunset', 'You wake to a golden sunset over the lagoon'); }),
+        A('Sleep through the night', () => { close(); setTimeOfDay('night', 'Good night · the resort lights are on'); }),
+        A('Wake up · daytime', () => { close(); setTimeOfDay('day', 'Good morning, Palm Bay'); }),
+        A('Room service (+10)', () => perk('room', 10, 'Room service delivered'))]),
+      pool: s => openSpotPanel(s, 'Palm Bay Pool', 'Warm, clear and empty. Nobody is watching.', [
+        A('Swim laps (+10)', () => { poolSplash(s.x, s.z + 12); perk('laps', 10, 'Pool laps finished'); }),
+        A('Cannonball! (+5)', () => { poolSplash(s.x + 2, s.z + 14); perk('ball', 5, 'Huge splash'); }),
+        A('Poolside smoothie (+5)', () => perk('smoothie', 5, 'Mango smoothie'))]),
+      spa: s => openSpotPanel(s, 'Palm Spa', 'Soft towels, quiet music and eucalyptus steam.', [
+        A('Massage (+10)', () => perk('massage', 10, 'Relaxing massage')),
+        A('Steam room (+5)', () => perk('steam', 5, 'Steam room'))]),
+      beachclub: s => openSpotPanel(s, 'Palm Bay Beach Club', 'The band is setting up. Pick a drink.', [
+        A('Tropical mocktail (+5)', () => perk('mocktail', 5, 'Tropical mocktail')),
+        A('Request a song (+5)', () => perk('song', 5, 'The band plays your song'))]),
+      volley: s => openSpotPanel(s, 'Beach volleyball', 'A friendly rally on warm sand.', [
+        A('Serve!', () => { if (Math.random() < 0.5) perk('ace', 15, 'Ace!'); else hudStatus('Out by a hair · try again'); })]),
+      market: s => openSpotPanel(s, 'Resort Market', 'Fresh fruit, sunscreen and the island\'s best ice cream.', [
+        A('Fresh coconut (+5)', () => perk('coconut', 5, 'Fresh coconut')),
+        A('Ice cream (+5)', () => perk('icecream', 5, 'Ice cream'))]),
+      lighthouse: s => openSpotPanel(s, 'Sunset Cay Lighthouse', 'The keeper left a note: "Light the beacon at dusk for the ferries."', [
+        A('Light the beacon (+15)', () => { isle.lit = true; perk('beacon', 15, 'Beacon lit'); }),
+        A('Ring the bell (+5)', () => perk('bell', 5, 'The bell rings across the water'))]),
+      sunsetbar: s => openSpotPanel(s, 'Sunset Beach Bar & Grill', 'Grilled snapper, lime and a view of the lagoon.', [
+        A('Grilled snapper (+10)', () => perk('snapper', 10, 'Grilled snapper')),
+        A('Fresh juice (+5)', () => perk('juice', 5, 'Fresh juice'))]),
+      yoga: s => openSpotPanel(s, 'Sunset Yoga Deck', 'Mats are laid out facing the water.', [
+        A('Sun salutations (+10)', () => perk('yoga', 10, 'Yoga session')),
+        A('Meditate until sunset', () => { close(); setTimeOfDay('sunset', 'You meditate until the sky turns orange'); })]),
+      campfire: s => openSpotPanel(s, 'Campfire', 'Logs are arranged around a warm fire.', [
+        A('Roast a marshmallow (+5)', () => perk('marsh', 5, 'Toasted marshmallow')),
+        A('Tell a story (+5)', () => perk('story', 5, 'A story by the fire'))]),
+      fireworks: s => openSpotPanel(s, 'Fireworks Pad', 'Six shells are loaded. They look best after dark.', [
+        A('Launch the show (+20)', () => { close(); launchFireworks(); perk('fw', 20, 'Fireworks show', 15); }),
+        A('Wait for night', () => { close(); setTimeOfDay('night', 'Night falls over Sunset Cay'); })]),
+      villas: s => openSpotPanel(s, 'Overwater Bungalows', 'Four glass-floored villas stand on stilts above the lagoon.', [
+        A('Check in · sunset (+10)', () => { close(); setTimeOfDay('sunset', 'You settle in as the sun goes down'); perk('villa', 10, 'Bungalow check-in'); }),
+        A('Stargaze · night', () => { close(); setTimeOfDay('night', 'The stars come out over Sunset Cay'); }),
+        A('Morning · daytime', () => { close(); setTimeOfDay('day', 'Sunrise over the lagoon'); })]),
+      turtle: s => openSpotPanel(s, 'Turtle Shoal', 'A huge stone turtle guards the sandbar. Locals say rubbing its shell brings luck.', [
+        A('Rub its shell (+5)', () => perk('turtle', 5, 'Good luck'))]),
+      wreck: s => openSpotPanel(s, 'Old shipwreck', 'A fishing boat settled on the spit long ago.', [
+        A('Search the wreck (+10)', () => perk('wreck', 10, 'You find a rusty compass'))]),
+      pelican: s => openSpotPanel(s, 'Pelican Rock', 'Pelicans doze on the rocks at dusk.', [
+        A('Admire the view (+5)', () => perk('view', 5, 'Lake view from Pelican Rock'))])
+    };
+    return spots;
+  }
+  function buildArchipelago() {
+    const lk = archipelago.lake, cz = lk.z, rand = rng(1187);
+    isle = { spots: [], shells: [], sparks: [], fwMats: [], fwQueue: [], fire: null, beacon: null, lit: false, clock: 0, current: null, open: null, cool: {}, visited: new Set(), firePad: { x: 0, z: 0 } };
+    hunt.active = false; hunt.found = 0;
+    const { deep, shallow } = lakeMaterials();
+    const landMat = (name, hex, spec) => { const m = new BABYLON.StandardMaterial(name, scene); m.diffuseColor = BABYLON.Color3.FromHexString(hex); m.specularColor = C3(spec, spec, spec); m.zOffset = -6; m.zOffsetUnits = -6; return m; };
+    const sand = landMat('islandSand', '#e4d3a0', 0.04), grass = landMat('islandGrass', '#5f9648', 0.03), wood = mat('#9a7449', 0.05), darkWood = mat('#5b4129', 0.05);
+
+    // water, shoreline, beaches and lagoons
+    discMesh('southLake', lk.x, lk.z, lk.r, 0.14, deep);
+    ringMesh('lakeShore', lk.x, lk.z, lk.r, lk.r + 34, 0.14, sand);
+    for (const i of archipelago.islands) {
+      ringMesh('lagoon_' + i.id, i.x, i.z, i.r, i.r + Math.max(50, i.r * 0.18), 0.18, shallow);
+      const slope = BABYLON.MeshBuilder.CreateCylinder('beachSlope_' + i.id, { diameterTop: i.r * 2, diameterBottom: (i.r + 16) * 2, height: 0.68, tessellation: i.r > 300 ? 128 : 64, cap: BABYLON.Mesh.NO_CAP }, scene);
+      slope.position.set(i.x, 0, i.z); slope.material = sand; slope.parent = world;
+      ringMesh('sand_' + i.id, i.x, i.z, i.inner, i.r, archipelago.LAND_Y, sand);
+      discMesh('grass_' + i.id, i.x, i.z, i.inner, archipelago.LAND_Y, grass);
+    }
+
+    // timber piers
+    const posts = [];
+    for (const d of archipelago.docks) {
+      const w = d.x1 - d.x0, l = d.z1 - d.z0, cx = (d.x0 + d.x1) / 2, cdz = (d.z0 + d.z1) / 2;
+      part('dock_' + d.id, w, 0.2, l, cx, archipelago.DECK_Y - 0.1, cdz, wood, world);
+      const long = w > l;
+      for (let t = 0; t <= (long ? w : l) + 0.01; t += 8) {
+        for (const side of [0, 1]) posts.push(matrixAt(long ? d.x0 + t : (side ? d.x1 : d.x0), 0.25, long ? (side ? d.z1 : d.z0) : d.z0 + t, 1, 0));
+      }
+    }
+    thin(BABYLON.MeshBuilder.CreateCylinder('dockPost', { diameter: 0.34, height: 1.7, tessellation: 8 }, scene), darkWood, posts);
+
+    // palms, umbrellas and loungers share a handful of thin-instance meshes
+    const trunk = BABYLON.MeshBuilder.CreateCylinder('palmTrunk', { height: 7, diameterTop: 0.35, diameterBottom: 0.7, tessellation: 7 }, scene);
+    trunk.bakeTransformIntoVertices(BABYLON.Matrix.Translation(0, 3.5, 0));
+    const leaves = [];
+    for (let k = 0; k < 7; k++) {
+      const leaf = BABYLON.MeshBuilder.CreateBox('palmLeaf', { width: 1, height: 0.1, depth: 4.8 }, scene);
+      leaf.bakeTransformIntoVertices(BABYLON.Matrix.Translation(0, 0, 2.4));
+      leaf.rotation.set(0.5, k / 7 * TAU, 0); leaf.position.y = 7.1; leaf.bakeCurrentTransformIntoVertices();
+      leaves.push(leaf);
+    }
+    const crown = BABYLON.Mesh.MergeMeshes(leaves, true);
+    const palms = [];
+    const palmAt = (x, z) => palms.push(matrixAt(x, archipelago.LAND_Y, z, 0.8 + rand() * 0.55, rand() * TAU));
+    const umbrellaCloth = [mat('#e5484d', 0.1), mat('#f8f4e8', 0.1)];
+    const umbrellaMats = [[], []], poles = [], loungers = [];
+    const parasol = (x, z, k) => { umbrellaMats[Math.abs(k) % 2].push(matrixAt(x, archipelago.LAND_Y, z, 1, 0)); poles.push(matrixAt(x, archipelago.LAND_Y, z, 1, 0)); };
+    const lounger = (x, z, ry, y = archipelago.LAND_Y) => loungers.push(matrixAt(x, y, z, 1, ry));
+    const ringed = (island, count, r0, r1, keep) => {
+      for (let n = 0, tries = 0; n < count && tries++ < count * 40;) {
+        const a = rand() * TAU, r = r0 + rand() * (r1 - r0), x = island.x + Math.cos(a) * r, z = island.z + Math.sin(a) * r;
+        if (keep && keep(x, z)) continue;
+        palmAt(x, z); n++;
+      }
+    };
+    const near = (x, z, list) => list.some(([bx, bz, br]) => Math.hypot(x - bx, z - bz) < br);
+
+    const islandById = Object.fromEntries(archipelago.islands.map(i => [i.id, i]));
+    const spotsFor = registerSpots();
+
+    // ===== Palm Bay Resort (airport island) =====
+    {
+      const I = islandById.palm;
+      const blocks = [[420, cz + 220, 40], [-420, cz + 220, 40], [420, cz - 220, 40], [-420, cz - 220, 40], [-520, cz, 40], [-150, cz, 50], [420, cz + 158, 38], [690, cz, 30], [650, cz - 70, 24]];
+      ringed(I, 75, 746, 792, (x, z) => Math.hypot(x - 690, z - cz) < 30);
+      ringed(I, 45, 160, 700, (x, z) => (Math.abs(x) < 125 && Math.abs(z - cz) < 660) || near(x, z, blocks) || archipelago.dockAt(x, z, 8));
+      for (let k = -600; k <= 600; k += 60) for (const sx of [-1, 1]) palmAt(sx * 118, cz + k);
+      // beach furniture along the east beach
+      for (let n = -9; n <= 9; n++) {
+        const a = n * 0.022, x = Math.cos(a) * 764, z = cz + Math.sin(a) * 764;
+        if (n % 2 === 0) { parasol(x - 2.5, z, n / 2 + 20); lounger(x - 2.5, z - 2.2, Math.PI / 2); lounger(x - 2.5, z + 2.2, Math.PI / 2); }
+      }
+      // hotels: colliders, lobbies and signs
+      for (const [x, z] of [[-420, cz - 220], [420, cz - 220], [-420, cz + 220], [420, cz + 220]]) addBuildingCollider(x, z, 42, 24, 18);
+      addBuildingCollider(-150, cz, 48, 26, 12);
+      addBuildingCollider(-520, cz, 38, 28, 10);
+      part('lobbyCanopy', 8, 0.4, 14, 394, 4.2, cz + 220, mat('#274c5e', 0.1), world);
+      signPlane('Grand Palm Hotel', 398.4, 9.5, cz + 220, Math.PI / 2, 14, 2.6);
+      addSpot('lobby', 380, cz + 220, 15, 'Grand Palm Hotel', spotsFor.lobby);
+      part('spaCanopy', 8, 0.4, 14, -394, 4.2, cz - 220, mat('#6a4c7a', 0.1), world);
+      signPlane('Palm Spa', -398.4, 9.5, cz - 220, -Math.PI / 2, 10, 2.6, '#f0abfc');
+      addSpot('spa', -380, cz - 220, 15, 'Palm Spa', spotsFor.spa);
+      signPlane('Resort Market', -500.4, 7.2, cz, -Math.PI / 2, 12, 2.4);
+      addSpot('market', -488, cz, 13, 'Resort Market', spotsFor.market);
+      // pool courtyard
+      part('poolDeck', 44, 0.16, 30, 420, 0.4, cz + 158, mat('#d9d6cf', 0.1), world);
+      part('pool', 30, 0.06, 14, 420, 0.5, cz + 158, emissiveMat('#2dd4ff'), world);
+      for (let n = 0; n < 6; n++) lounger(402 + n * 7, cz + 145, 0, 0.48);
+      addSpot('pool', 420, cz + 139, 17, 'Palm Bay Pool', spotsFor.pool);
+      // beach club and court
+      tikiBar('beachClub', 690, cz, -Math.PI / 2, 10);
+      standSign('Palm Bay Beach Club', 672, cz + 9, Math.PI / 2, 8, 1.8);
+      addSpot('beachclub', 668, cz, 14, 'Palm Bay Beach Club', spotsFor.beachclub);
+      part('court', 18, 0.06, 9, 650, 0.37, cz - 70, mat('#ecdca8', 0.03), world);
+      for (const dz of [-4.5, 4.5]) cyl('netPost', { diameter: 0.16, height: 2.3, tessellation: 8 }, 650, 1.5, cz - 70 + dz, mat('#e5e7eb', 0.2), world);
+      part('net', 0.05, 1, 9, 650, 1.9, cz - 70, mat('#f1f5f9', 0.1), world).visibility = 0.7;
+      addSpot('volley', 650, cz - 70, 12, 'Beach volleyball', spotsFor.volley);
+      // glowing shells
+      for (const [x, z] of [[-690, cz + 250], [350, cz - 420], [560, cz + 300]]) isle.shells.push({ x, z, island: 'palm' });
+    }
+
+    // ===== Sunset Cay Resort =====
+    {
+      const I = islandById.sunset, sx = I.x, sz = I.z;
+      const blocks = [[sx + 110, sz + 140, 24], [sx - 70, sz - 40, 26], [sx + 10, sz + 70, 24], [sx, sz, 22], [sx, sz - 215, 24]];
+      ringed(I, 40, I.inner + 4, I.r - 6, (x, z) => archipelago.dockAt(x, z, 10));
+      ringed(I, 14, 60, I.inner - 14, (x, z) => near(x, z, blocks));
+      const lh = lighthouse(sx + 110, sz + 140);
+      isle.beacon = lh;
+      addSpot('lighthouse', sx + 110, sz + 140 - 10, 11, 'Sunset Cay Lighthouse', spotsFor.lighthouse);
+      tikiBar('sunsetBar', sx - 70, sz - 40, 0, 11);
+      standSign('Sunset Beach Bar & Grill', sx - 62, sz - 33, Math.PI, 8.5, 1.8, '#fdba74');
+      addSpot('sunsetbar', sx - 70, sz - 40 + 5, 12, 'Sunset Beach Bar & Grill', spotsFor.sunsetbar);
+      // yoga deck
+      part('yogaDeck', 16, 0.18, 16, sx + 10, 0.43, sz + 70, wood, world);
+      for (const dx of [-7, 7]) for (const dz of [-7, 7]) cyl('yogaPost', { diameter: 0.25, height: 4, tessellation: 8 }, sx + 10 + dx, 2.4, sz + 70 + dz, darkWood, world);
+      part('yogaRoof', 18, 0.25, 18, sx + 10, 4.5, sz + 70, mat('#d6c7a4', 0.05), world);
+      for (const [dx, col] of [[-4, '#f472b6'], [0, '#38bdf8'], [4, '#fbbf24']]) part('yogaMat', 1.1, 0.04, 2.4, sx + 10 + dx, 0.55, sz + 70, mat(col, 0.1), world);
+      standSign('Sunset Yoga Deck', sx + 10, sz + 70 - 11, 0, 7, 1.6, '#a7f3d0');
+      addSpot('yoga', sx + 10, sz + 70, 12, 'Sunset Yoga Deck', spotsFor.yoga);
+      // campfire
+      for (let k = 0; k < 6; k++) {
+        const a = k / 6 * TAU;
+        cyl('log', { diameter: 0.45, height: 2.6, tessellation: 8 }, sx + Math.cos(a) * 3.4, 0.7, sz + Math.sin(a) * 3.4, darkWood, world, a + Math.PI / 2).rotation.z = Math.PI / 2;
+      }
+      isle.fire = cyl('flame', { diameterTop: 0, diameterBottom: 1.7, height: 2.4, tessellation: 10 }, sx, 1.5, sz, emissiveMat('#ff9a2e'), world);
+      addSpot('campfire', sx, sz, 10, 'Campfire', spotsFor.campfire);
+      // fireworks pad
+      cyl('fireworkPad', { diameter: 16, height: 0.06, tessellation: 24 }, sx, 0.4, sz - 215, mat('#cfc2a0', 0.03), world);
+      for (let k = 0; k < 4; k++) cyl('launcher', { diameter: 0.5, height: 2, tessellation: 8 }, sx - 3 + k * 2, 1.4, sz - 215, mat('#334155', 0.2), world);
+      isle.firePad = { x: sx, z: sz - 215 };
+      addSpot('fireworks', sx, sz - 205, 12, 'Fireworks Pad', spotsFor.fireworks);
+      // overwater bungalows
+      for (const d of archipelago.docks.filter(d => d.kind === 'deck')) {
+        const cx = (d.x0 + d.x1) / 2, dz = (d.z0 + d.z1) / 2, side = dz < sz ? -1 : 1, vz = dz + side * 1.5;
+        box('villa', 8, 3.4, 6, cx, archipelago.DECK_Y + 1.7, vz, mat('#f5efe4', 0.1), world);
+        for (const s of [-1, 1]) {
+          const roof = part('villaRoof', 9.2, 0.22, 4, cx, archipelago.DECK_Y + 4.1, vz + s * 1.5, mat('#9a4f2a', 0.05), world);
+          roof.rotation.x = s * 0.5;
+        }
+        part('villaDoor', 1.3, 2.3, 0.1, cx, archipelago.DECK_Y + 1.15, vz - side * 3.03, mat('#3a7d8c', 0.2), world);
+        part('villaWindow', 3, 1.3, 0.1, cx + 2, archipelago.DECK_Y + 1.9, vz - side * 3.03, emissiveMat('#9be7ff'), world);
+        addBuildingCollider(cx, vz, 8, 6, 5);
+      }
+      for (const dz of [-2.7, 2.7]) cyl('signPost', { diameter: 0.22, height: 3.4, tessellation: 8 }, 1672, archipelago.DECK_Y + 1.7, -3000 + dz, mat('#5b4129', 0.05), world);
+      signPlane('Overwater Bungalows', 1672, archipelago.DECK_Y + 2.7, -3000, Math.PI / 2, 5.6, 1.4, '#a5f3fc');
+      addSpot('villas', 1800, -3000, 12, 'Overwater Bungalows', spotsFor.villas);
+      for (const [x, z] of [[sx - 200, sz + 80], [sx + 190, sz - 70]]) isle.shells.push({ x, z, island: 'sunset' });
+      for (let n = -7; n <= 7; n++) if (n % 2 === 0) {
+        const a = Math.PI + n * 0.05, x = sx + Math.cos(a) * 290, z = sz + Math.sin(a) * 290;
+        parasol(x + 3, z, n); lounger(x + 3, z - 2.2, Math.PI / 2); lounger(x + 3, z + 2.2, Math.PI / 2);
+      }
+    }
+
+    // ===== wild islets =====
+    {
+      const P = islandById.pelican;
+      ringed(P, 9, 40, P.inner + 10);
+      const rocks = mat('#7b8794', 0.1);
+      for (const [dx, dz, d, h] of [[-12, 8, 18, 14], [6, -10, 14, 10], [14, 12, 10, 7]]) {
+        cyl('rock', { diameterTop: d * 0.35, diameterBottom: d, height: h, tessellation: 9 }, P.x + dx, h / 2, P.z + dz, rocks, world);
+        addCollider(P.x + dx, P.z + dz, d * 0.8, d * 0.8, h, 0, 'building');
+      }
+      addSpot('pelican', P.x + 32, P.z + 18, 14, 'Pelican Rock', spotsFor.pelican);
+      isle.shells.push({ x: P.x + 38, z: P.z - 30, island: 'pelican' });
+      const T = islandById.turtle;
+      ringed(T, 12, 60, T.inner + 10, (x, z) => Math.hypot(x - T.x, z - T.z) < 40);
+      const green = mat('#4f7f5b', 0.1);
+      const shellMesh = BABYLON.MeshBuilder.CreateSphere('turtleShell', { diameter: 18, segments: 14 }, scene);
+      shellMesh.scaling.set(1, 0.4, 1.15); shellMesh.position.set(T.x, 3.2, T.z); shellMesh.material = green; shellMesh.parent = world;
+      const head = BABYLON.MeshBuilder.CreateSphere('turtleHead', { diameter: 6.5, segments: 10 }, scene);
+      head.position.set(T.x, 3, T.z + 11); head.material = mat('#6b9a74', 0.1); head.parent = world;
+      for (const sx2 of [-1, 1]) for (const sz2 of [-1, 1]) {
+        const f = BABYLON.MeshBuilder.CreateSphere('turtleFlipper', { diameter: 6, segments: 8 }, scene);
+        f.scaling.set(1.5, 0.35, 0.9); f.position.set(T.x + sx2 * 10, 1.6, T.z + sz2 * 6); f.rotation.y = sx2 * sz2 * 0.5; f.material = mat('#6b9a74', 0.1); f.parent = world;
+      }
+      addCollider(T.x, T.z, 18, 20, 7, 0, 'building');
+      addSpot('turtle', T.x - 18, T.z, 14, 'Turtle Shoal', spotsFor.turtle);
+      isle.shells.push({ x: T.x + 55, z: T.z - 35, island: 'turtle' });
+      const C = islandById.coral;
+      ringed(C, 6, 30, C.inner + 8, (x, z) => Math.hypot(x - C.x, z - C.z) < 22);
+      const hull = part('wreckHull', 5, 2.2, 15, C.x, 1.3, C.z, mat('#6d4a2b', 0.05), world); hull.rotation.set(0.12, 0.6, 0.22);
+      const prow = part('wreckProw', 4, 2.2, 4, C.x + 5, 1.8, C.z + 6, mat('#5a3d24', 0.05), world); prow.rotation.set(0.1, 0.6, -0.3);
+      cyl('wreckMast', { diameter: 0.4, height: 8, tessellation: 8 }, C.x - 2, 4.5, C.z - 2, darkWood, world).rotation.z = 0.35;
+      addCollider(C.x, C.z, 8, 12, 4, 0, 'building');
+      addSpot('wreck', C.x - 14, C.z + 4, 12, 'Old shipwreck', spotsFor.wreck);
+      isle.shells.push({ x: C.x + 22, z: C.z - 24, island: 'coral' });
+    }
+
+    thin(trunk, mat('#8a6a46', 0.04), palms); thin(crown, mat('#2f8f46', 0.06), palms);
+    const pole = BABYLON.MeshBuilder.CreateCylinder('parasolPole', { diameter: 0.1, height: 2.4, tessellation: 6 }, scene);
+    pole.bakeTransformIntoVertices(BABYLON.Matrix.Translation(0, 1.2, 0));
+    thin(pole, mat('#e5e7eb', 0.2), poles);
+    for (let k = 0; k < 2; k++) {
+      const canopy = BABYLON.MeshBuilder.CreateCylinder('parasol', { diameterTop: 0.1, diameterBottom: 3.8, height: 0.9, tessellation: 12 }, scene);
+      canopy.bakeTransformIntoVertices(BABYLON.Matrix.Translation(0, 2.55, 0));
+      thin(canopy, umbrellaCloth[k], umbrellaMats[k]);
+    }
+    const bed = BABYLON.MeshBuilder.CreateBox('lounger', { width: 0.85, height: 0.28, depth: 2.1 }, scene);
+    bed.bakeTransformIntoVertices(BABYLON.Matrix.Translation(0, 0.3, 0));
+    thin(bed, mat('#f8f4e8', 0.1), loungers);
+
+    // mainland harbour: road, terminal and ticket sign
+    const asphalt = mat('#2b2e35', 0.02), line = mat('#e2dfc9', 0.03);
+    part('harbourRoad', 12, 0.1, 428, 0, 0.06, -980, asphalt, world).receiveShadows = true;
+    for (let z = -790; z > -1190; z -= 16) part('harbourLine', 0.25, 0.02, 6, 0, 0.115, z, line, world);
+    box('harbourTerminal', 20, 7, 10, -26, 3.5, -1172, facadeMat('#dfeaf2', 20, 7), world);
+    addBuildingCollider(-26, -1172, 20, 10, 7);
+    signPlane('Ferry · Mainland Harbour', -26, 8.6, -1177.2, 0, 14, 2.2, '#bae6fd');
+
+    // ferry signs on every pier and the stops themselves
+    for (const s of archipelago.stops) {
+      const dx = Math.sin(s.h), dz = Math.cos(s.h), lx = Math.cos(s.h), lz = -Math.sin(s.h);
+      for (const side of [-1, 1]) cyl('ferryPost', { diameter: 0.25, height: 4, tessellation: 8 }, s.x + dx * 6 + lx * 2.9 * side, archipelago.DECK_Y + 2, s.z + dz * 6 + lz * 2.9 * side, darkWood, world);
+      signPlane('Ferry · ' + s.name, s.x + dx * 6, archipelago.DECK_Y + 3.3, s.z + dz * 6, s.h, 5.8, 1.2, '#bae6fd');
+      addSpot('ferry_' + s.id, s.x, s.z, 9, 'Ferry · ' + s.name, spot => openFerry(spot), { stop: s, walkerOnly: true });
+    }
+
+    // collectible shells
+    const shellMat = emissiveMat('#ff8ad8'), pillarMat = emissiveMat('#ffd1f3');
+    for (const s of isle.shells) {
+      const root = new BABYLON.TransformNode('shell', scene); root.parent = world; root.position.set(s.x, archipelago.LAND_Y, s.z);
+      const body = BABYLON.MeshBuilder.CreateSphere('shellBody', { diameter: 1.8, segments: 8 }, scene);
+      body.scaling.set(1, 0.55, 0.8); body.material = shellMat; body.parent = root;
+      const pillar = BABYLON.MeshBuilder.CreateCylinder('shellBeam', { diameter: 0.5, height: 70, tessellation: 8 }, scene);
+      pillar.position.y = 35; pillar.material = pillarMat; pillar.visibility = 0.28; pillar.parent = root;
+      body.position.y = 1.2; s.root = root; s.body = body; s.y = 1.2; s.phase = rand() * TAU; s.live = false;
+      root.setEnabled(false);
+    }
+
+    // fireworks sparks
+    for (const c of ['#ffd166', '#ff6b6b', '#6bcbff', '#7dff9b', '#e0a3ff']) isle.fwMats.push(emissiveMat(c));
+    for (let i = 0; i < 140; i++) {
+      const m = BABYLON.MeshBuilder.CreateBox('spark', { size: 0.8 }, scene);
+      m.parent = world; m.setEnabled(false);
+      isle.sparks.push({ mesh: m, vx: 0, vy: 0, vz: 0, life: 0, max: 1 });
+    }
+  }
+  function isleSpotHere() {
+    if (!isle || room || service) return null;
+    const walking = player.mode === 'walk';
+    if (!walking && (isPlaneVehicle() || vehKind === 'heli') && plane.y > 4) return null;
+    const x = walking ? player.x : car.x, z = walking ? player.z : car.z;
+    let best = null, bd = 1e9;
+    for (const s of isle.spots) {
+      if (s.walkerOnly && !walking) continue;
+      const d = Math.hypot(x - s.x, z - s.z);
+      if (d < s.r && d < bd) { best = s; bd = d; }
+    }
+    return best;
+  }
+  function relativeDirection(dx, dz, heading) {
+    let a = Math.atan2(dx, dz) - heading;
+    a = Math.atan2(Math.sin(a), Math.cos(a));
+    return Math.abs(a) < Math.PI / 4 ? 'ahead' : Math.abs(a) > Math.PI * 3 / 4 ? 'behind you' : a > 0 ? 'to your right' : 'to your left';
+  }
+  function huntHint() {
+    if (!isle || !hunt.active) return '';
+    const walking = player.mode === 'walk';
+    const x = walking ? player.x : car.x, z = walking ? player.z : car.z, h = walking ? player.h : car.h;
+    let best = null, bd = 1e9;
+    for (const s of isle.shells) {
+      if (!s.live) continue;
+      const d = Math.hypot(s.x - x, s.z - z);
+      if (d < bd) { bd = d; best = s; }
+    }
+    if (!best) return '';
+    return 'Shell Hunt ' + hunt.found + '/' + isle.shells.length + '\nNearest shell ' + (bd > 1000 ? (bd / 1000).toFixed(1) + ' km' : Math.round(bd) + ' m') + ' ' + relativeDirection(best.x - x, best.z - z, h);
+  }
+  function startShellHunt() {
+    if (!isle) return;
+    hunt.active = true; hunt.found = 0;
+    for (const s of isle.shells) { s.live = true; s.root.setEnabled(true); }
+    hideFeaturePanel();
+    hudStatus('Shell Hunt started · follow the pink beams across the resort islands and islets');
+  }
+  function stopShellHunt() {
+    hunt.active = false;
+    if (isle) for (const s of isle.shells) { s.live = false; s.root.setEnabled(false); }
+    hideFeaturePanel();
+  }
+  function updateIslands(dt) {
+    if (!isle) return;
+    isle.clock += dt;
+    const walking = player.mode === 'walk' && !service;
+    const x = walking ? player.x : car.x, z = walking ? player.z : car.z;
+    const low = !(isPlaneVehicle() || vehKind === 'heli') || plane.y < 80;
+    const here = low ? archipelago.islandAt(x, z, 10) : null, id = here ? here.id : null;
+    if (id !== isle.current) { isle.current = id; if (here) hudStatus((here.resort ? 'Welcome to ' : 'Landed on ') + here.name); }
+    if (isle.open && Math.hypot(x - isle.open.x, z - isle.open.z) > isle.open.r + 30) { hideFeaturePanel(); isle.open = null; }
+    for (const s of isle.shells) {
+      if (!s.live) continue;
+      s.root.rotation.y += dt * 2;
+      s.body.position.y = s.y + 0.25 * Math.sin(isle.clock * 2 + s.phase);
+      if (low && Math.hypot(x - s.x, z - s.z) < 4.5) {
+        s.live = false; s.root.setEnabled(false); hunt.found++;
+        if (hunt.found >= isle.shells.length) { hunt.active = false; awardExplorerPoints(60, 'Shell Hunt complete! All ' + hunt.found + ' shells found'); }
+        else awardExplorerPoints(10, 'Shell found ' + hunt.found + '/' + isle.shells.length);
+      }
+    }
+    if (isle.beacon) {
+      isle.beacon.pivot.rotation.y += dt * 0.9;
+      const on = env.time !== 'day' || isle.lit;
+      for (const b of isle.beacon.beams) b.setEnabled(on);
+    }
+    if (isle.fire) {
+      isle.fire.scaling.set(1 + 0.12 * Math.sin(isle.clock * 17), 1 + 0.22 * Math.sin(isle.clock * 11) + 0.1 * Math.sin(isle.clock * 23), 1 + 0.12 * Math.cos(isle.clock * 13));
+    }
+    for (let i = isle.fwQueue.length - 1; i >= 0; i--) {
+      if (isle.clock >= isle.fwQueue[i].at) { fireworkBurst(isle.fwQueue[i]); isle.fwQueue.splice(i, 1); }
+    }
+    for (const s of isle.sparks) {
+      if (s.life <= 0) continue;
+      s.life -= dt;
+      if (s.life <= 0) { s.mesh.setEnabled(false); continue; }
+      s.vy -= 7 * dt; s.vx *= 1 - 0.5 * dt; s.vz *= 1 - 0.5 * dt;
+      s.mesh.position.x += s.vx * dt; s.mesh.position.y += s.vy * dt; s.mesh.position.z += s.vz * dt;
+      s.mesh.scaling.setAll(Math.max(0.05, s.life / s.max));
+    }
+  }
+
   function buildCity(preset, tex, size) {
     const map = MAPS[preset] || MAPS.toronto;
     if(!tex) size=16200;
@@ -2886,7 +3397,7 @@ body.insideER #c{position:fixed;bottom:0}
     }
     worldHalf = tex ? RING_R + 60 : 8000;
     if(!tex) buildRegion(map);
-    buildResortRegion();
+    if(!tex) buildResortRegion();
 
     // roads: vertical lines skip the river; horizontal lines are cut by the river except at bridges
     const asphalt = mat('#2b2e35', 0.02);
@@ -3520,7 +4031,7 @@ body.insideER #c{position:fixed;bottom:0}
         if (a < RIVER_HALF + 30) return 6.4 * (RIVER_HALF + 30 - a) / 26;
       }
     }
-    return 0;
+    return archipelago.islandAt(x,z)?archipelago.LAND_Y:0;
   }
   function arenaLimit() {
     const { RX, RZ, W } = arena;
@@ -3602,8 +4113,7 @@ body.insideER #c{position:fixed;bottom:0}
   }
   // Enter from the bank or drive off the deck. Stay below bridges when already afloat.
   function waterAt(x,z,afloat) {
-    const lakeDistance=Math.hypot(x-resort.lakeX,z-resort.lakeZ);
-    if(lakeDistance<resort.lakeR && lakeDistance>resort.islandR+30)return true;
+    if(archipelago.isWater(x,z))return true;
     if (!river) return false;
     if (Math.abs(x)<RIVER_HALF && z>AIR.z1 && z<HALF) {
       return afloat || !BRIDGE_Z.some(bz=>Math.abs(z-bz)<8);
@@ -4263,8 +4773,9 @@ body.insideER #c{position:fixed;bottom:0}
       return;
     }
     if(room)return leaveHouse();
+    const spot=isleSpotHere();
+    if(spot){spot.open(spot);return;}
     if(player.mode==='walk'){
-      const mainland=resort.mainlandFerry,island=resort.islandFerry;
       if(Math.hypot(player.x-(-18),player.z-302)<18){visitSubway();return;}
       if((Math.hypot(player.x-110,player.z+420)<55 || Math.hypot(player.x+110,player.z+420)<55)){
         visitAirportLounge();return;
@@ -4283,16 +4794,6 @@ body.insideER #c{position:fixed;bottom:0}
         hudStatus('Passenger flight · arrived at resort island airport');
         return;
       }
-      if(Math.hypot(player.x-mainland.x,player.z-mainland.z)<25){
-        player.x=island.x;player.z=island.z+18;player.h=0;
-        hudStatus('Passenger ferry · arrived at resort island');
-        return;
-      }
-      if(Math.hypot(player.x-island.x,player.z-island.z)<25){
-        player.x=mainland.x;player.z=mainland.z-18;player.h=0;
-        hudStatus('Passenger ferry · arrived at mainland terminal');
-        return;
-      }
       if(Math.abs(player.x-resort.condo.x)<25 && Math.abs(player.z-(resort.condo.z+18))<8){
         visitCondo();return;
       }
@@ -4304,6 +4805,7 @@ body.insideER #c{position:fixed;bottom:0}
     if(game.mode==='walk') enterNearestVehicle();
   }
 
+  let lastWaterWarning = -1e9;
   function updateWalk(dt) {
     const turn = (held.KeyD || held.ArrowRight ? 1 : 0) - (held.KeyA || held.ArrowLeft ? 1 : 0);
     const forward = (held.KeyW || held.ArrowUp ? 1 : 0) - (held.KeyS || held.ArrowDown ? 1 : 0);
@@ -4311,10 +4813,18 @@ body.insideER #c{position:fixed;bottom:0}
     const targetSpeed = forward * (sprint ? 8 : 4.8);
     player.speed += (targetSpeed - player.speed) * Math.min(1, 10 * dt);
     player.h += turn * 2.4 * dt * (Math.abs(player.speed) > 0.2 ? 0.75 : 1);
+    const beforeX = player.x, beforeZ = player.z;
     player.x += Math.sin(player.h) * player.speed * dt;
     player.z += Math.cos(player.h) * player.speed * dt;
     player.x = clamp(player.x, -worldHalf, worldHalf);
     player.z = clamp(player.z, -worldHalf, worldHalf);
+    if(!archipelago.walkable(player.x,player.z)){
+      if(archipelago.walkable(player.x,beforeZ))player.z=beforeZ;
+      else if(archipelago.walkable(beforeX,player.z))player.x=beforeX;
+      else{player.x=beforeX;player.z=beforeZ;}
+      player.speed*=0.5;
+      if(performance.now()-lastWaterWarning>4000){lastWaterWarning=performance.now();hudStatus('Deep water · use a ferry, or drive a car or boat across');}
+    }
     collideWalkObjects();
     player.bob += Math.abs(player.speed) * dt * 2.2;
   }
@@ -4715,7 +5225,7 @@ body.insideER #c{position:fixed;bottom:0}
           ? (player.mode === 'walk' ? 'Walk mode · on foot' : 'Walk mode · in ' + VEH[vehKind].label)
           : 'Open world';
       $('mode').textContent = modeLabel + ' · ' + (MAP_NAMES[game.world] || 'Toronto') + (props.length ? ' · props ' + props.length : '');
-      $('times').textContent = '';
+      $('times').textContent = huntHint();
     }
     const health = Math.ceil(100-crash.damage);
     $('condition').hidden = player.mode==='walk';
@@ -4727,21 +5237,23 @@ body.insideER #c{position:fixed;bottom:0}
     if (player.mode==='vehicle' && !VEH[vehKind].flight && vehKind!=='boat') {
       $('alt').textContent = motion.afloat?'Water drive · W/S thrust · A/D steer':(car.v < -0.2 ? 'Reverse' : held.Space ? 'Handbrake' : 'Drive')+' · '+(env.weather==='rain'?'Wet road':'Dry road');
     }
+    let walkPrompt='';
     if(game.running && player.mode==='walk' && !room){
-      const nearMainland=Math.hypot(player.x-resort.mainlandFerry.x,player.z-resort.mainlandFerry.z)<25;
-      const nearIsland=Math.hypot(player.x-resort.islandFerry.x,player.z-resort.islandFerry.z)<25;
       const nearCondo=Math.abs(player.x-resort.condo.x)<25 && Math.abs(player.z-(resort.condo.z+18))<8;
       const nearPetStore=Math.hypot(player.x-resort.petStore.x,player.z-(resort.petStore.z+18))<28;
       const nearMainlandTerminal=Math.hypot(player.x-110,player.z+420)<55 || Math.hypot(player.x+110,player.z+420)<55;
       const nearSubway=Math.hypot(player.x-(-18),player.z-302)<18;
       const nearResortAirport=Math.hypot(player.x-(-150),player.z-resort.lakeZ)<45;
       const nearMainlandAirport=Math.hypot(player.x-(-240),player.z-(RUNWAY_Z+80))<45;
-      if(nearSubway) $('flash').textContent='E · Enter subway';
-      else if(nearMainlandTerminal) $('flash').textContent='E · Enter airport lounge';
-      else if(nearPetStore) $('flash').textContent='E · Visit pet store';
-      else if(nearMainland || nearIsland) $('flash').textContent='E · Ride passenger ferry';
-      else if(nearCondo) $('flash').textContent='E · Enter Harbour Condo';
-      else if(nearResortAirport || nearMainlandAirport) $('flash').textContent='E · Board passenger flight';
+      if(nearSubway) walkPrompt='E · Enter subway';
+      else if(nearMainlandTerminal) walkPrompt='E · Enter airport lounge';
+      else if(nearPetStore) walkPrompt='E · Visit pet store';
+      else if(nearCondo) walkPrompt='E · Enter Harbour Condo';
+      else if(nearResortAirport || nearMainlandAirport) walkPrompt='E · Board passenger flight';
+    }
+    if(game.running && !room){
+      const spot=isleSpotHere();
+      if(spot) walkPrompt='E · '+spot.label;
     }
     if(policeResponse.active) $('flash').textContent=policeResponse.reminder+' · stop safely';
     if (game.mode === 'ambulance') {
@@ -4749,6 +5261,7 @@ body.insideER #c{position:fixed;bottom:0}
     } else {
       $('flash').textContent = (now - race.flashT < 2.5) ? race.flash : '';
     }
+    if(walkPrompt) $('flash').textContent=walkPrompt;
     const nearby=nearbyHouse();
     if(nearby)$('flash').textContent='E · Enter house '+nearby.number;
     else if(game.mode==='walk' && player.mode==='walk' && Math.hypot(player.x-car.x,player.z-car.z)<=5)$('flash').textContent='E · Enter vehicle';
@@ -4771,7 +5284,7 @@ body.insideER #c{position:fixed;bottom:0}
   // ---------- start / menu ----------
   async function startGame(atER=false) {
     const btn = $('start');
-    btn.disabled = $('startArcade').disabled = $('startER').disabled = true;
+    btn.disabled = $('startArcade').disabled = $('startER').disabled = $('startResort').disabled = true;
     setMsg('Preparing…');
     try {
       if(game.mode==='ambulance'){
@@ -4875,6 +5388,8 @@ body.insideER #c{position:fixed;bottom:0}
         }
         if(atER==='arcade'){
           spawn=[arcadeDoor.x,arcadeDoor.z-4,0];guideArcade=true;
+        }else if(atER==='resort'){
+          spawn=[350,resort.lakeZ+205,Math.PI/2];
         }else if(atER){
           const door=nearestER(-96,0);
           spawn=[door.x,door.z+4,Math.PI];
@@ -4910,7 +5425,7 @@ body.insideER #c{position:fixed;bottom:0}
     } catch (e) {
       setMsg('Could not start: ' + e.message);
     } finally {
-      btn.disabled = $('startArcade').disabled = $('startER').disabled = false;
+      btn.disabled = $('startArcade').disabled = $('startER').disabled = $('startResort').disabled = false;
       $('resume').style.display = game.running ? 'block' : 'none';
     }
   }
@@ -5149,6 +5664,7 @@ body.insideER #c{position:fixed;bottom:0}
   $('start').addEventListener('click',()=>startGame());
   $('startArcade').onclick=()=>startOutside('arcade');
   $('startER').onclick=()=>startOutside('er');
+  $('startResort').onclick=()=>startOutside('resort');
   function startOutside(place){
     game.mode='walk';game.cam='chase';game.carChoice=place==='er'?'ambulance':'car';
     if(['osm','esri','urban'].includes(game.world))game.world='toronto';
@@ -5312,18 +5828,21 @@ body.insideER #c{position:fixed;bottom:0}
       updateTrains(dt);
       updatePedestrians(dt, t);
       updatePets(dt,t);
+      updateIslands(dt);
+      // Raise the near plane with altitude so thin layers (lake, farmland, roads) don't z-fight from the air.
+      cam.minZ = cam.position.y > 40 ? Math.min(3, Math.max(0.2, (cam.position.y - 20) * 0.006)) : 0.2;
       updateTraffic(dt);
       updatePoliceResponse(dt);
       updateSignals(t);
       if(service)railCamera(dt);else updateCamera(dt);
       const flying = isPlaneVehicle() || vehKind === 'heli';
-      const gy = flying ? plane.y+(isPlaneVehicle() && river && inAirport(car.x,car.z)?0.49:0) : (vehKind === 'boat' ? 0.08+motion.heave : roadVehicleHeight(car.x, car.z));
+      const gy = flying ? plane.y+(isPlaneVehicle() && river && (inAirport(car.x,car.z)||archipelago.islandAt(car.x,car.z)?.id==='palm')?0.49:0) : (vehKind === 'boat' ? 0.08+motion.heave : roadVehicleHeight(car.x, car.z));
       carRoot.position.set(car.x, gy, car.z);
       headlights.setEnabled(!flying && player.mode==='vehicle' && env.time!=='day' && !crash.wrecked);
       carRoot.rotation.y = car.h;
       carRoot.rotation.x = flying ? -plane.pitch : motion.pitch;
       carRoot.rotation.z = flying ? -plane.roll : motion.roll;
-      walkRoot.position.set(player.x, 0, player.z);
+      walkRoot.position.set(player.x, archipelago.surface(player.x,player.z), player.z);
       walkRoot.rotation.y = player.h;
       if(carVisual)carVisual.setEnabled(!inFlightDeck());
       carRoot.setEnabled(!service && game.mode !== 'firstperson');
