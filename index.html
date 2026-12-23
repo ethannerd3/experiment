@@ -43,6 +43,50 @@ button:disabled{opacity:.45;cursor:default;transform:none}
 button.on{border-color:#38bdf8;background:linear-gradient(135deg,#2563eb,#0ea5e9);box-shadow:0 8px 24px rgba(37,99,235,.28)}
 button.primary{width:100%;padding:13px 18px;margin-top:16px;font-weight:800;font-size:16px;border-color:#4ade80;background:linear-gradient(135deg,#16a34a,#059669);box-shadow:0 12px 30px rgba(22,163,74,.24)}
 button.primary:hover{background:linear-gradient(135deg,#22c55e,#10b981)}
+/* ---------- dynamic loading screen ---------- */
+#loader{position:fixed;inset:0;z-index:60;overflow:hidden;display:none;opacity:1;transition:opacity .55s ease;color:#e8f1ff;font-family:inherit}
+#loader.show{display:block}
+#loader.out{opacity:0;pointer-events:none}
+#loader .ld-sky{position:absolute;inset:0;background:linear-gradient(180deg,#0b1030 0%,#27386f 45%,#f59e6b 100%);animation:ldSky 14s ease-in-out infinite alternate}
+@keyframes ldSky{0%{background:linear-gradient(180deg,#070b22 0%,#1b2a5e 50%,#ff9a62 100%)}50%{background:linear-gradient(180deg,#2e78d6 0%,#6fb6ef 55%,#d9f0ff 100%)}100%{background:linear-gradient(180deg,#2a1b52 0%,#c4476d 52%,#ffb86b 100%)}}
+#loader .ld-stars{position:absolute;inset:0 0 45% 0;background-image:radial-gradient(1.5px 1.5px at 20px 30px,#fff,transparent),radial-gradient(1px 1px at 90px 80px,#fff,transparent),radial-gradient(1.5px 1.5px at 160px 20px,#fff,transparent),radial-gradient(1px 1px at 230px 110px,#fff,transparent);background-size:260px 150px;animation:ldStars 14s ease-in-out infinite alternate}
+@keyframes ldStars{0%{opacity:.9}50%{opacity:0}100%{opacity:.6}}
+#loader .ld-sun{position:absolute;left:50%;bottom:30%;width:150px;height:150px;margin-left:-75px;border-radius:50%;background:radial-gradient(circle,#fff6c9 0,#ffd36a 45%,rgba(255,170,80,0) 72%);animation:ldSun 14s ease-in-out infinite alternate}
+@keyframes ldSun{0%{transform:translateY(80px) scale(1.1);opacity:.7}50%{transform:translateY(-120px) scale(.8);opacity:1}100%{transform:translateY(70px) scale(1.2);opacity:.85}}
+#loader .ld-layer{position:absolute;left:0;bottom:0;width:200%;background-repeat:repeat-x;background-size:50% 100%;will-change:transform}
+#loader .ld-far{height:36%;bottom:24%;opacity:.55;animation:ldScroll 70s linear infinite}
+#loader .ld-near{height:30%;bottom:16%;animation:ldScroll 28s linear infinite}
+@keyframes ldScroll{to{transform:translateX(-50%)}}
+#loader .ld-ground{position:absolute;left:0;right:0;bottom:0;height:20%;background:linear-gradient(180deg,#232a38,#12161f)}
+#loader .ld-lane{position:absolute;left:0;bottom:7%;width:200%;height:5px;background:repeating-linear-gradient(90deg,#ffe58a 0 46px,transparent 46px 100px);animation:ldScroll 1.6s linear infinite}
+#loader .ld-car{position:absolute;left:50%;bottom:9.5%;width:112px;height:44px;margin-left:-190px;animation:ldBob .5s ease-in-out infinite alternate}
+@keyframes ldBob{to{transform:translateY(-3px)}}
+#loader .ld-car i{position:absolute;display:block}
+#loader .ld-car .b{left:0;bottom:8px;width:112px;height:20px;background:#ef4444;border-radius:3px}
+#loader .ld-car .t{left:24px;bottom:26px;width:56px;height:18px;background:#b91c1c;border-radius:3px 6px 0 0}
+#loader .ld-car .w{left:30px;bottom:28px;width:44px;height:11px;background:#9bd7ff;border-radius:2px}
+#loader .ld-car .l{right:-3px;bottom:16px;width:8px;height:6px;background:#fff6a0;box-shadow:70px 0 60px 22px rgba(255,246,160,.22)}
+#loader .ld-car .wh{bottom:0;width:20px;height:20px;border-radius:50%;background:#10131a;border:4px solid #8b94a6;animation:ldSpin .35s linear infinite}
+@keyframes ldSpin{to{transform:rotate(360deg)}}
+#loader .ld-plane{position:absolute;top:18%;left:-160px;width:120px;height:26px;animation:ldFly 11s linear infinite}
+@keyframes ldFly{to{transform:translateX(calc(100vw + 340px))}}
+#loader .ld-plane i{position:absolute;display:block;background:#f4f7fb}
+#loader .ld-plane .f{left:0;top:7px;width:112px;height:12px;border-radius:4px 10px 10px 4px}
+#loader .ld-plane .wg{left:44px;top:0;width:30px;height:26px;background:#cbd5e1;clip-path:polygon(0 100%,35% 0,60% 0,70% 100%)}
+#loader .ld-plane .tl{left:2px;top:-6px;width:18px;height:18px;background:#38bdf8;clip-path:polygon(0 100%,25% 0,60% 0,100% 100%)}
+#loader .ld-plane .tr{left:-90px;top:12px;width:90px;height:2px;background:linear-gradient(90deg,transparent,rgba(255,255,255,.65))}
+#loader .ld-card{position:absolute;left:50%;top:50%;width:min(460px,calc(100% - 36px));transform:translate(-50%,-62%);padding:24px 26px 22px;border-radius:20px;border:1px solid rgba(255,255,255,.22);background:rgba(7,12,30,.66);backdrop-filter:blur(8px);box-shadow:0 24px 70px rgba(0,0,0,.45);text-align:center}
+#loader .ld-title{font-weight:900;letter-spacing:.34em;font-size:22px;margin-right:-.34em;text-shadow:0 0 22px rgba(125,211,252,.7)}
+#loader .ld-world{margin-top:4px;font-size:12px;letter-spacing:.16em;text-transform:uppercase;color:#93c5fd}
+#loader .ld-stage{margin-top:18px;font-weight:700;font-size:15px;min-height:20px}
+#loader .ld-bar{position:relative;height:12px;margin-top:10px;border-radius:99px;background:rgba(148,163,184,.25);overflow:hidden}
+#loader .ld-bar i{position:absolute;inset:0 auto 0 0;width:0;border-radius:99px;background:linear-gradient(90deg,#22d3ee,#60a5fa,#c084fc);box-shadow:0 0 16px rgba(96,165,250,.8)}
+#loader .ld-bar i::after{content:"";position:absolute;inset:0;background:linear-gradient(100deg,transparent 30%,rgba(255,255,255,.65) 50%,transparent 70%);background-size:200% 100%;animation:ldShine 1.1s linear infinite}
+@keyframes ldShine{from{background-position:200% 0}to{background-position:-200% 0}}
+#loader .ld-pct{margin-top:6px;font:700 12px ui-monospace,monospace;color:#bfdbfe}
+#loader .ld-tip{margin-top:14px;min-height:34px;font-size:13px;line-height:1.4;color:#cbd5e1;transition:opacity .35s}
+#loader .ld-tip.fade{opacity:0}
+@media (prefers-reduced-motion:reduce){#loader *{animation-duration:60s!important}}
 #menu{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;padding:24px;overflow:auto;background:radial-gradient(circle at 50% 20%,rgba(37,99,235,.22),transparent 42%),rgba(3,7,18,.82);backdrop-filter:blur(7px)}
 .panel{position:relative;width:min(780px,100%);padding:28px;border:1px solid rgba(148,163,184,.24);border-radius:24px;background:linear-gradient(145deg,var(--panel),rgba(15,23,42,.86));box-shadow:0 30px 90px rgba(0,0,0,.45);max-height:calc(100vh - 48px);overflow:auto}
 .panel::before{content:"";position:absolute;inset:0 0 auto;height:3px;border-radius:24px 24px 0 0;background:linear-gradient(90deg,#38bdf8,#818cf8,#22d3ee)}
@@ -241,6 +285,22 @@ body.insideER #c{position:fixed;bottom:0}
     <button data-key="KeyG" aria-label="Toggle landing gear">G</button>
     <button data-key="KeyB" aria-label="Toggle spoilers">B</button>
     <button data-key="KeyL" aria-label="Toggle landing lights">L</button>
+  </div>
+</div>
+
+<div id="loader" aria-live="polite">
+  <div class="ld-sky"></div><div class="ld-stars"></div><div class="ld-sun"></div>
+  <div class="ld-layer ld-far" id="ldFar"></div><div class="ld-layer ld-near" id="ldNear"></div>
+  <div class="ld-plane"><i class="tr"></i><i class="f"></i><i class="wg"></i><i class="tl"></i></div>
+  <div class="ld-ground"></div><div class="ld-lane"></div>
+  <div class="ld-car"><i class="b"></i><i class="t"></i><i class="w"></i><i class="l"></i><i class="wh" style="left:14px"></i><i class="wh" style="right:14px"></i></div>
+  <div class="ld-card">
+    <div class="ld-title">BABYLON DRIVE</div>
+    <div class="ld-world" id="ldWorld"></div>
+    <div class="ld-stage" id="ldStage">Preparing…</div>
+    <div class="ld-bar"><i id="ldFill"></i></div>
+    <div class="ld-pct" id="ldPct">0%</div>
+    <div class="ld-tip" id="ldTip"></div>
   </div>
 </div>
 
@@ -635,7 +695,7 @@ body.insideER #c{position:fixed;bottom:0}
     const s = ms / 1000, m = Math.floor(s / 60);
     return m + ':' + (s % 60).toFixed(2).padStart(5, '0');
   }
-  function setMsg(t) { $('msg').textContent = t; }
+  function setMsg(t) { $('msg').textContent = t; if (t && typeof loader !== 'undefined') loader.say(t); }
   function hudStatus(t) { $('status').textContent = t; }
   function awardExplorerPoints(amount,label){
     explorerPoints+=amount;
@@ -5281,11 +5341,108 @@ body.insideER #c{position:fixed;bottom:0}
         : 'Drive: WASD / arrows · Space handbrake · C camera · R reset · T time · Y weather · Esc menu');
   }
 
+  // ---------- dynamic loading screen ----------
+  const loader = (() => {
+    const el = $('loader'), fill = $('ldFill'), pct = $('ldPct'), stage = $('ldStage'), tip = $('ldTip');
+    const TIPS = [
+      'Press E beside a sign, door or vehicle to use it.',
+      'The lake south of the city hides two resort islands. Try Start at Resort.',
+      'Ride the free ferry from Mainland Harbour to reach every island.',
+      'Press C to change camera, T for time of day and Y for weather.',
+      'Press R to reset your vehicle if you get stuck.',
+      'Collect glowing shells around the islands for bonus Explorer Points.',
+      'Planes need speed: hold Up, then pull back with S at rotation speed.',
+      'The pet store, arcade, airport lounge and subway are all open to walk into.',
+      'Wait for sunset at the Sunset Cay beach bar for the best view.'
+    ];
+    let target = 0, shown = 0, raf = 0, tipTimer = 0, tipIndex = 0, active = false;
+    function skyline(seed, minH, maxH, colour, windows) {
+      const r = rng(seed), W = 1400, H = 300;
+      let x = 0, out = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}"><g fill="${colour}">`;
+      while (x < W) {
+        const w = 34 + Math.floor(r() * 58), h = minH + Math.floor(r() * (maxH - minH));
+        const bw = x + w > W ? W - x : w;
+        out += `<rect x="${x}" y="${H - h}" width="${bw}" height="${h}"/>`;
+        if (r() > 0.7) out += `<rect x="${x + bw / 2 - 2}" y="${H - h - 26}" width="4" height="26"/>`;
+        x += w + (r() > 0.6 ? 6 : 0);
+      }
+      out += '</g>';
+      if (windows) {
+        const r2 = rng(seed + 9);
+        out += '<g fill="#ffe9a8" opacity=".8">';
+        for (let i = 0; i < 160; i++) out += `<rect x="${Math.floor(r2() * W)}" y="${H - 20 - Math.floor(r2() * (maxH - 30))}" width="4" height="5"/>`;
+        out += '</g>';
+      }
+      return 'url("data:image/svg+xml;utf8,' + encodeURIComponent(out + '</svg>') + '")';
+    }
+    let built = false;
+    function build() {
+      if (built) return;
+      built = true;
+      $('ldFar').style.backgroundImage = skyline(5, 60, 170, '#2b3a63', false);
+      $('ldNear').style.backgroundImage = skyline(17, 50, 230, '#111a33', true);
+    }
+    function frame() {
+      if (!active) return;
+      // ease toward the target and creep forward a little so long stages never look frozen
+      const ceiling = Math.min(target + 9, 96);
+      shown += (target - shown) * 0.09;
+      if (shown < ceiling - 1) shown += 0.025;
+      shown = Math.min(shown, target >= 100 ? 100 : ceiling);
+      fill.style.width = shown.toFixed(1) + '%';
+      pct.textContent = Math.round(shown) + '%';
+      raf = requestAnimationFrame(frame);
+    }
+    function nextTip() {
+      tip.classList.add('fade');
+      setTimeout(() => { tip.textContent = TIPS[tipIndex++ % TIPS.length]; tip.classList.remove('fade'); }, 350);
+    }
+    const paint = () => new Promise(r => requestAnimationFrame(() => setTimeout(r, 24)));
+    return {
+      show(worldLabel) {
+        build();
+        active = true; target = shown = 0;
+        el.classList.remove('out'); el.classList.add('show');
+        $('ldWorld').textContent = worldLabel || '';
+        stage.textContent = 'Preparing…';
+        tipIndex = Math.floor(Math.random() * TIPS.length);
+        tip.textContent = TIPS[tipIndex++ % TIPS.length];
+        clearInterval(tipTimer); tipTimer = setInterval(nextTip, 3200);
+        cancelAnimationFrame(raf); raf = requestAnimationFrame(frame);
+        return paint();
+      },
+      say(t) { if (active) stage.textContent = t; },
+      // Move the bar to `p` percent, name the stage, and let the browser paint before the next heavy step.
+      step(p, label) {
+        target = Math.max(target, p);
+        if (label) stage.textContent = label;
+        return paint();
+      },
+      async finish() {
+        stage.textContent = 'Ready!';
+        target = shown = 100;
+        fill.style.width = '100%'; pct.textContent = '100%';
+        await new Promise(r => setTimeout(r, 380));
+        el.classList.add('out');
+        await new Promise(r => setTimeout(r, 560));
+        this.hide();
+      },
+      hide() {
+        active = false;
+        cancelAnimationFrame(raf); clearInterval(tipTimer);
+        el.classList.remove('show', 'out');
+      }
+    };
+  })();
+
   // ---------- start / menu ----------
   async function startGame(atER=false) {
     const btn = $('start');
     btn.disabled = $('startArcade').disabled = $('startER').disabled = $('startResort').disabled = true;
     setMsg('Preparing…');
+    const worldNames = { toronto: 'Toronto', osm: 'OpenStreetMap', esri: 'Satellite', urban: 'Urban OBJ' };
+    await loader.show((worldNames[game.world] || game.world) + (atER === 'resort' ? ' · Resort' : atER === 'arcade' ? ' · Arcade' : ''));
+    let loaded = false;
     try {
       if(game.mode==='ambulance'){
         game.world='toronto';
@@ -5317,7 +5474,9 @@ body.insideER #c{position:fixed;bottom:0}
         game.carChoice = 'car';
         syncCarButtons();
       }
+      await loader.step(12, 'Loading your vehicle…');
       await ensureCar();
+      await loader.step(30, 'Clearing the map…');
       if (game.cam==='side' && game.carChoice!=='jet' && game.carChoice!=='heli') game.cam='chase';
       if (!playerVisual) {
         playerVisual = buildPlayerModel();
@@ -5329,6 +5488,7 @@ body.insideER #c{position:fixed;bottom:0}
       CAR_R = VEH[vehKind] ? VEH[vehKind].r : 1.7;
       clearWorld();
       hudStatus('');
+      await loader.step(40, game.mode === 'race' ? 'Building the race arena…' : 'Building roads, buildings and islands…');
 
       if (game.mode === 'race') {
         player.mode = 'vehicle';
@@ -5412,9 +5572,11 @@ body.insideER #c{position:fixed;bottom:0}
           player.mode = 'vehicle';
         }
       }
+      await loader.step(82, 'Placing traffic, pets and people…');
       if(game.mode==='rail')resetService();
       if(game.mode==='walk'||game.mode==='firstperson')cam.position.set(player.x,1.7,player.z);
       refreshCasters();
+      await loader.step(92, 'Lighting and weather…');
       applyEnv();
       activeWorld=game.world;
       game.activeMode=game.mode;
@@ -5422,9 +5584,11 @@ body.insideER #c{position:fixed;bottom:0}
       game.paused = false;
       $('menu').style.display = 'none';
       setMsg('');
+      loaded = true;
     } catch (e) {
       setMsg('Could not start: ' + e.message);
     } finally {
+      if (loaded) loader.finish(); else loader.hide();
       btn.disabled = $('startArcade').disabled = $('startER').disabled = $('startResort').disabled = false;
       $('resume').style.display = game.running ? 'block' : 'none';
     }
