@@ -618,6 +618,9 @@ body.insideER #c{position:fixed;bottom:0}
     diff.uScale = uB; diff.vScale = vB;
     lit.uScale = uB; lit.vScale = vB;
     diff.wrapU = diff.wrapV = lit.wrapU = lit.wrapV = BABYLON.Texture.WRAP_ADDRESSMODE;
+    // Prime the UV matrix now: its first evaluation marks every material using the texture dirty, which is far
+    // cheaper before any material references it than later, in the middle of the first frame.
+    diff.getTextureMatrix(); lit.getTextureMatrix();
     winCache[key] = { diff, lit };
     return winCache[key];
   }
