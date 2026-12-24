@@ -119,8 +119,7 @@ Press M again to follow. The simulation continues while you move the camera.
 
 Across from the main ER in each generated city, look for the cyan Arcade sign.
 Use **Start at Arcade** to spawn at the door, or **Find Arcade** for a bearing
-and distance. Press E outside to enter the 40 x 30 m hall, which has 17 cabinets
-in themed zones. Inside, W/S walks, A/D turns, Z/X sidesteps, dragging looks
+and distance. Press E outside to enter the 40 x 30 m hall, which has 17 cabinets. Inside, W/S walks, A/D turns, Z/X sidesteps, dragging looks
 around and the wheel zooms. Walk up to a machine and press E, click the cabinet
 or press its number. Choose Start game or press Space.
 
