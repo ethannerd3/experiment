@@ -159,6 +159,7 @@ body.pilot #bar{bottom:6px;left:50%;right:auto;transform:translateX(-50%);width:
 #hospital header{display:flex;align-items:center;gap:12px;padding:6px 14px;border-bottom:1px solid #284354;font-size:13px}
 #hospital iframe{width:100%;flex:1;min-height:0;border:0}
 #leaveER{margin-left:auto}
+#findArcade,#findER{display:none!important}
 #startER,#findER{border-color:#f87291;color:#ffe8ef;background:#781c39}
 #startER{margin-top:12px;margin-right:8px}
 @media(max-width:720px){#hospital header span{display:none}}
@@ -250,9 +251,7 @@ body.insideER #c{position:fixed;bottom:0}
 </div>
 <div id="bar">
   <button id="btnMenu">Menu</button>
-  <button data-feature="transit">Transit Map</button>
   <button data-feature="customize">Vehicle Style</button>
-  <button data-feature="pets">Pet Care</button>
   <button id="moveCam" hidden>Move camera · M</button>
   <button id="resetCam" hidden title="Reset camera · 0">Recenter</button>
   <button id="findArcade" hidden>Find Arcade</button>
@@ -327,15 +326,6 @@ body.insideER #c{position:fixed;bottom:0}
     <button id="startResort">🏝 Start at Resort</button><button id="startER">✚ Start at ER</button><span class="dim small">Walk up to Emergency and press E to enter Resus Bay 2. Keyboard and mouse required.</span>
     <p id="railNote" class="dim" hidden>River Line · Five stations and a return journey. Stop within 9 m and press E to board. Get within 2 m for a streak bonus.</p>
     <p id="homeNote" class="dim" hidden>Look for a teal door and a gold porch light. Press E at the door to explore a house, then E to leave.</p>
-    <div class="setting-card" id="propertyPanel" style="margin-top:14px">
-      <h3>Properties</h3>
-      <p class="dim small">Starter house: owned. Condos and suites can be purchased and entered while walking.</p>
-      <div class="opts">
-        <button id="buyStarter" class="on" disabled>Starter house · Owned</button>
-        <button id="buyCondo">Harbour Condo · $250k</button>
-        <button id="buySuite">Condo Suite 12B · $95k</button>
-      </div>
-    </div>
     <div class="settings-grid">
       <div class="setting-card" id="mapBox">
         <h3>Map</h3>
@@ -3366,6 +3356,8 @@ body.insideER #c{position:fixed;bottom:0}
       signPlane('Ferry · ' + s.name, s.x + dx * 6, archipelago.DECK_Y + 3.3, s.z + dz * 6, s.h, 5.8, 1.2, '#bae6fd');
       addSpot('ferry_' + s.id, s.x, s.z, 9, 'Ferry · ' + s.name, spot => openFerry(spot), { stop: s, walkerOnly: true });
     }
+    buildFerryTerminals(world, darkWood);
+    buildHarbourStrip(world);
 
     // collectible shells
     const shellMat = emissiveMat('#ff8ad8'), pillarMat = emissiveMat('#ffd1f3');
@@ -6039,6 +6031,169 @@ body.insideER #c{position:fixed;bottom:0}
     }
   }
 
+  // ---------- ferry terminals: shelter, ticket kiosk, live timetable and a moored ferry at every stop ----------
+  const ferryFleet=[],ferryBoards=[];
+  const FERRY_INTERVAL=180;
+  function ferryBoat(parent,name){
+    const g=new BABYLON.TransformNode('ferry',scene);g.parent=parent;
+    const white=mat('#f1f5f9',.3),blue=mat('#1d4ed8',.2),grey=mat('#9ca3af',.1),dark=mat('#1e3a4c',.8);
+    part('hull',7,2.6,20,0,.7,0,white,g);part('bow',5,2.6,4.4,0,.7,12.2,white,g);part('bowTip',2.6,2.6,2.6,0,.7,15.1,white,g);
+    part('stripe',7.1,.5,20.2,0,.35,0,blue,g);part('stripeBow',5.1,.5,4.5,0,.35,12.2,blue,g);
+    part('deck',6.6,.2,20,0,2.05,0,grey,g);part('deckBow',4.6,.2,4.4,0,2.05,12.2,grey,g);
+    part('cabin',5.6,3,11,0,3.65,-1.5,white,g);part('cabinWindows',5.7,1,11.1,0,3.9,-1.5,dark,g);
+    part('cabinRoof',5.9,.3,11.4,0,5.3,-1.5,blue,g);
+    part('bridge',4,1.9,5.5,0,6.4,-3,white,g);part('bridgeWindows',4.1,.8,5.6,0,6.6,-3,dark,g);part('bridgeRoof',4.4,.25,6,0,7.45,-3,grey,g);
+    cyl('funnel',{diameter:1.5,height:3.4,tessellation:12},0,7.3,-6.2,mat('#dc2626',.2),g);
+    cyl('funnelTop',{diameter:1.55,height:.7,tessellation:12},0,9.2,-6.2,mat('#111827',.2),g);
+    part('mast',.25,4,.25,0,9.4,-2.5,grey,g);
+    for(const sx of [-1,1]){
+      part('rail',.12,.12,19,sx*3.2,2.8,-.5,mat('#e5e7eb',.3),g);part('rail',.12,.12,3,sx*2.1,2.8,12,mat('#e5e7eb',.3),g);
+      for(let k=0;k<7;k++)part('railPost',.1,.7,.1,sx*3.2,2.45,-9+k*3,mat('#e5e7eb',.3),g);
+      part('lifebuoy',.5,.5,.2,sx*3.5,1.6,2,mat('#f97316',.1),g);
+      part('navLight',.3,.3,.3,sx*3.3,2.7,10,emissiveMat(sx<0?'#ef4444':'#22c55e'),g);
+    }
+    for(let k=0;k<4;k++)part('bench',3.2,.4,.8,0,2.4,-8+k*0,mat('#a16207',.1),g).position.set(0,2.4,5.5+k*1.6);
+    const sign=marquee(g,'BLOCKY FERRY',0,1.4,0,12,1.1,'#bae6fd');sign.position.set(3.55,1.55,-2);sign.rotation.y=-Math.PI/2;sign.scaling.set(.9,.9,.9);
+    const sign2=marquee(g,'BLOCKY FERRY',0,1.4,0,12,1.1,'#bae6fd');sign2.position.set(-3.55,1.55,-2);sign2.rotation.y=Math.PI/2;sign2.scaling.set(.9,.9,.9);
+    return g;
+  }
+  function drawFerryBoard(b,now){
+    const c=b.sign.ctx,w=b.sign.w,h=b.sign.h;
+    const stops=archipelago.stops.filter(s=>s.id!==b.stop.id);
+    const left=FERRY_INTERVAL-((now/1000+b.offset)%FERRY_INTERVAL);
+    c.fillStyle='#06172b';c.fillRect(0,0,w,h);
+    c.fillStyle='#7dd3fc';c.font='800 '+Math.round(h*.13)+'px sans-serif';c.textAlign='left';c.fillText('⛴ '+b.stop.name,w*.04,h*.14,w*.92);
+    c.fillStyle='#334155';c.fillRect(w*.04,h*.2,w*.92,2);
+    c.font='700 '+Math.round(h*.1)+'px monospace';
+    for(let i=0;i<4;i++){
+      const d=stops[(i+Math.floor(now/(FERRY_INTERVAL*1000)))%stops.length];
+      const t=left+i*FERRY_INTERVAL;const mm=Math.floor(t/60),ss=Math.floor(t%60);
+      c.fillStyle=i===0?'#fde047':'#e2e8f0';c.textAlign='left';c.fillText(d.name,w*.04,h*(.34+i*.16),w*.62);
+      c.textAlign='right';c.fillText(i===0&&left<12?'BOARDING':mm+':'+String(ss).padStart(2,'0'),w*.96,h*(.34+i*.16));
+    }
+    c.fillStyle='#64748b';c.font='600 '+Math.round(h*.065)+'px sans-serif';c.textAlign='center';c.fillText('Free water taxi · press E at the pier to board',w/2,h*.96);
+    b.sign.flush();
+  }
+  function buildFerryTerminals(W,dark){
+    ferryFleet.length=0;ferryBoards.length=0;
+    let k=0;
+    for(const s of archipelago.stops){
+      const root=new BABYLON.TransformNode('ferryTerminal_'+s.id,scene);root.parent=W;
+      const dx=Math.sin(s.h),dz=Math.cos(s.h),lx=Math.cos(s.h),lz=-Math.sin(s.h);
+      const at=(a,b)=>[s.x+dx*a+lx*b,s.z+dz*a+lz*b];
+      const rotated=Math.abs(dx)>.5;
+      const col=(a,b,w,d,top)=>{const [x,z]=at(a,b);addCollider(x,z,rotated?d:w,rotated?w:d,top,0,'building');};
+      // waiting shelter on the pier
+      const [sx0,sz0]=at(22,-3.5);
+      const sh=new BABYLON.TransformNode('shelter',scene);sh.parent=root;sh.position.set(sx0,archipelago.DECK_Y,sz0);sh.rotation.y=s.h;
+      part('shelterRoof',5.2,.4,10,0,3.6,0,mat('#1d4ed8',.2),sh);
+      for(const px of [-2.3,2.3])for(const pz of [-4.4,4.4])part('shelterPost',.25,3.5,.25,px,1.75,pz,mat('#e5e7eb',.3),sh);
+      part('shelterGlass',.12,2.6,9.8,-2.35,1.8,0,glassMat(),sh);
+      part('shelterBench',1.2,.5,7,-1.4,.5,0,mat('#a16207',.1),sh);
+      part('shelterFloor',5,.1,9.6,0,.08,0,mat('#6b7280',.1),sh);
+      part('boardFrame',.3,4.8,8.8,2.55,2.6,0,mat('#0f172a',.2),sh);
+      const lb=liveSign(sh,8.4,4.4,2.72,2.6,0,-Math.PI/2,768);
+      ferryBoards.push({stop:s,sign:lb,offset:k*37,x:s.x,z:s.z});
+      col(22,-3.5,5.4,10.2,4);
+      // ticket kiosk on the other side
+      const [kx,kz]=at(12,4.2);
+      const ks=new BABYLON.TransformNode('kiosk',scene);ks.parent=root;ks.position.set(kx,archipelago.DECK_Y,kz);ks.rotation.y=s.h;
+      part('kiosk',2.6,2.8,2.6,0,1.4,0,mat('#f59e0b',.2),ks);part('kioskWindow',2.7,.9,.3,0,1.8,-1.4,mat('#1e3a4c',.8),ks);
+      part('kioskRoof',3.2,.3,3.2,0,2.95,0,mat('#92400e',.2),ks);
+      const tk=marquee(ks,'TICKETS',0,3.5,0,3.2,.8,'#fde68a');tk.position.set(-1.35,3.7,0);tk.rotation.y=Math.PI/2;
+      col(12,4.2,2.8,2.8,3);
+      // bollards and lamps
+      for(let a=6;a<=34;a+=7)for(const b of [-5.5,5.5]){
+        const [x,z]=at(a,b);cyl('bollard',{diameter:.5,height:.7,tessellation:8},x,archipelago.DECK_Y+.35,z,dark,root);
+      }
+      for(const a of [8,28])for(const b of [-5.6,5.6]){
+        const [x,z]=at(a,b);cyl('pierLamp',{diameter:.2,height:4,tessellation:8},x,archipelago.DECK_Y+2,z,dark,root);
+        part('pierLampHead',.8,.3,.8,x,archipelago.DECK_Y+4.1,z,emissiveMat('#ffe9a8'),root);
+      }
+      // moored ferry beside the pier
+      const [fx,fz]=at(10,13);
+      const boat=ferryBoat(root,s.name);boat.position.set(fx,.15,fz);boat.rotation.y=s.h;
+      const base={x:fx,z:fz};
+      col(10,13,8,24,3);
+      // gangway from pier to ferry
+      const [gx,gz]=at(10,7.4);
+      const gw=new BABYLON.TransformNode('gangway',scene);gw.parent=root;gw.position.set(gx,archipelago.DECK_Y+.15,gz);gw.rotation.y=s.h;
+      part('gangway',3.4,.15,3,0,0,0,mat('#9ca3af',.2),gw);for(const sd of [-1.5,1.5])part('gangRail',.08,.9,3,0,.5,0,mat('#e5e7eb'),gw).position.x=sd;
+      ferryFleet.push({boat,base,ph:k*1.7,stop:s});
+      k++;
+    }
+    // Mainland harbour extras around the old terminal: canopy, benches, timetable, containers, crane
+    const tx=-26,tz=-1172;
+    part('harbourCanopy',22,.4,4,tx,4.4,tz+7,mat('#1d4ed8',.2),W);
+    for(const px of [-9,0,9])part('harbourCanopyPost',.3,4.2,.3,tx+px,2.2,tz+8.7,mat('#e5e7eb',.3),W);
+    for(let i=0;i<4;i++)part('harbourBench',3,.5,.9,tx-6+i*4,.7,tz+6.5,mat('#a16207',.1),W);
+    const hb=liveSign(W,10,3.6,tx+10.2,4.2,tz,-Math.PI/2,768);
+    ferryBoards.push({stop:archipelago.stops[0],sign:hb,offset:0,x:tx,z:tz});
+    for(let i=0;i<8;i++){
+      const cx=24+(i%4)*7,cz=-1128-Math.floor(i/4)*3.4;
+      for(let lv=0;lv<(i%3===0?3:2);lv++){
+        part('container',6.4,2.6,2.8,cx,1.4+lv*2.7,cz,mat(['#dc2626','#2563eb','#16a34a','#f59e0b','#7c3aed','#0891b2'][(i+lv)%6],.2),W);
+      }
+      addCollider(cx,cz,6.4,2.8,8,0,'building');
+    }
+    // harbour crane
+    part('craneLeg',1,16,1,52,8,-1150,mat('#f59e0b',.2),W);part('craneLeg',1,16,1,52,8,-1160,mat('#f59e0b',.2),W);
+    part('craneBeam',2,1.4,30,52,16.4,-1152,mat('#f59e0b',.2),W);part('craneCab',2.4,2,2.4,52,15,-1140,mat('#374151',.2),W);
+    addCollider(52,-1155,3,12,16,0,'building');
+  }
+  function updateFerries(dt){
+    if(room||!ferryFleet.length)return;
+    district.ft=(district.ft||0)+dt;const t=district.ft;
+    let near=false;
+    for(const f of ferryFleet){
+      if(Math.hypot(player.x-f.base.x,player.z-f.base.z)>900)continue;
+      near=true;
+      f.boat.position.y=.15+Math.sin(t*1.1+f.ph)*.12;f.boat.rotation.z=Math.sin(t*.9+f.ph)*.012;f.boat.rotation.x=Math.sin(t*.7+f.ph*2)*.01;
+    }
+    if(!near)return;
+    district.fbT=(district.fbT||0)+dt;
+    if(district.fbT>.5){
+      district.fbT=0;const now=Date.now();
+      for(const b of ferryBoards)if(Math.hypot(player.x-b.x,player.z-b.z)<120)drawFerryBoard(b,now);
+    }
+  }
+  // ---------- harbour street: shops, cafes and flats along the road down to the Mainland Harbour ----------
+  function buildHarbourStrip(W){
+    const rnd=rng(2468);
+    const names=[['FISH & CHIPS','#f59e0b'],['BAIT & TACKLE','#22c55e'],['HARBOUR CAFE','#f472b6'],['ICE CREAM','#fb7185'],['DIVE SHOP','#38bdf8'],['BOOKS','#a78bfa'],['BAKERY','#fbbf24'],['CHANDLERY','#94a3b8'],['SEAFOOD','#f87171'],['SOUVENIRS','#34d399']];
+    const bricks=['#a8553a','#8c4a35','#b5654a','#c0764f','#7d4b3a','#d9c9a8','#9fb1c2','#c9a99a'];
+    let n=0;
+    for(let z=-820;z>=-1140;z-=36){
+      for(const side of [-1,1]){
+        if(side<0&&z<-1135)continue;
+        const w=24+Math.floor(rnd()*6),d=22,h=9+Math.floor(rnd()*3)*4;
+        const x=side*(6+5+w/2+0.5);
+        const g=new BABYLON.TransformNode('harbourShop',scene);g.parent=W;g.position.set(x,0,z);g.rotation.y=side<0?Math.PI/2:-Math.PI/2; // front faces the road
+        const brick=bricks[Math.floor(rnd()*bricks.length)],trim=mat('#e7e0cf',.1);
+        // after rotation the local width runs along z (the street), local depth along x
+        box('harbourBody',w,h,d,0,h/2,0,facadeMat(brick,w,h),g);
+        part('cornice',w+1.2,1,d+1.2,0,h+.5,0,trim,g);part('parapet',w+.3,1.1,d+.3,0,h+1.5,0,mat(brick,.05),g);
+        part('plinth',w+.5,1,d+.5,0,.5,0,mat('#6b7280',.1),g);
+        part('shopFront',w*.84,3.2,.3,0,2.4,d/2+.1,mat('#1e3a4c',.8),g);
+        const nm=names[n%names.length];n++;
+        part('shopAwning',w*.8,.4,2.8,0,4.5,d/2+1.4,mat(nm[1],.15),g);
+        const sign=marquee(g,nm[0],0,6.3,d/2+.3,Math.min(w*.7,16),2.6,nm[1],true);
+        part('shopDoor',2.4,3.3,.3,w*.25,1.9,d/2+.2,mat('#7a3b1d',.2),g);
+        if(h>13)for(const sx of [-1,1])part('balcony',w*.3,.25,1.3,sx*w*.28,h*.55,d/2+.65,trim,g);
+        part('roofAC',3,1.6,2,w*.2,h+2.4,0,mat('#9ca3af',.2),g);
+        // collider: local width along z because of the rotation
+        addBuildingCollider(x,z,d,w,h+2);
+      }
+    }
+    // street trees and lamps
+    for(let z=-810;z>=-1150;z-=18)for(const side of [-1,1]){
+      const x=side*8.5;
+      cyl('streetTree',{diameter:.5,height:2.4,tessellation:6},x,1.2,z,mat('#6b4a2f',.02),W);
+      const cr=part('streetTreeCrown',3,3,3,x,3.6,z,mat('#2f7a37',.02),W);
+      addCollider(x,z,.8,.8,5);
+    }
+  }
+
   // ---------- underground subway: a train every 20 seconds you can board and ride between stations ----------
   const SUBWAY_STATIONS=['River Line','West Market','Central Square','Harbour East'];
   const SUBWAY_CYCLE=20;
@@ -7215,18 +7370,6 @@ body.insideER #c{position:fixed;bottom:0}
     game.safeCoop=e.target.checked;
     hudStatus(game.safeCoop?'Safe co-op on · chat and voice disabled':'Co-op sharing on · chat and voice disabled');
   });
-  $('buyCondo').addEventListener('click',()=>{
-    properties.condo=true;
-    $('buyCondo').textContent='Harbour Condo · Owned';
-    $('buyCondo').classList.add('on');
-    hudStatus('Harbour Condo purchased.');
-  });
-  $('buySuite').addEventListener('click',()=>{
-    properties.suite=true;
-    $('buySuite').textContent='Condo Suite 12B · Owned';
-    $('buySuite').classList.add('on');
-    hudStatus('Condo Suite 12B purchased.');
-  });
   $('objUrl').addEventListener('change', e => {
     const v = e.target.value.trim();
     if (v) { game.carSource = v; game.carChoice = 'obj'; syncCarButtons(); }
@@ -7405,6 +7548,7 @@ body.insideER #c{position:fixed;bottom:0}
       updateIslands(dt);
       updateDistrict(dt);
       updateHouseDoors(dt);
+      updateFerries(dt);
       // Raise the near plane with altitude so thin layers (lake, farmland, roads) don't z-fight from the air.
       cam.minZ = cam.position.y > 40 ? Math.min(3, Math.max(0.2, (cam.position.y - 20) * 0.006)) : 0.2;
       updateTraffic(dt);

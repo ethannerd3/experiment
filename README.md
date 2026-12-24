@@ -146,6 +146,10 @@ awards Explorer Points.
 | Supermarkets, mall, pet store | Mainland, island and Blocktown | Aisles, food court, aquariums and roaming pets, checkouts and sliding doors |
 | Houses | Every house | Front doors swing open as you approach |
 
+Every ferry stop has a terminal: a waiting shelter, ticket kiosk, a live timetable
+and a moored ferry. Mainland Harbour also has a container yard, a crane and a
+street of shops, cafes and flats leading down to the water.
+
 The loading screen is animated and shows tips while the city builds. The Ferry
 (any pier) fades to a sailing card, then drops you at the destination pier.
 
