@@ -455,9 +455,9 @@ body.insideER #c{position:fixed;bottom:0}
   const RIVER_HALF = 70;                                       // river runs north-south through x = 0
   const BRIDGE_Z = [-144, 144];
   const RING_R = HALF + 40;                                    // highway ring road centre line
-  const AIR = { x0: -300, x1: 300, z0: -725, z1: -395 };       // airport zone on the north side
+  const AIR = { x0: -540, x1: 540, z0: -725, z1: -395 };       // airport zone on the north side
   const RUNWAY_Z = -600;
-  const RUNWAY = { x0: -280, x1: 280, z0: RUNWAY_Z - 22, z1: RUNWAY_Z + 22 };
+  const RUNWAY = { x0: -480, x1: 480, z0: RUNWAY_Z - 22, z1: RUNWAY_Z + 22 };
   const $ = id => document.getElementById(id);
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   const V3 = BABYLON.Vector3;
@@ -2626,7 +2626,7 @@ body.insideER #c{position:fixed;bottom:0}
       for(const dz of [0,6,12,18])detail(x,0.44,standZ+dz,5,0.03,0.35,paint);
       for(const dx of [-24,24])detail(x+dx,0.53,-500,0.44,0.26,0.44,accent);
     }
-    for(let x=-265;x<=265;x+=10)detail(x,0.52,-540,6,0.03,0.35,paint);
+    for(let x=-465;x<=465;x+=10)detail(x,0.52,-540,6,0.03,0.35,paint);
     part('runway access',22,0.12,60,-250,0.43,-570,asph,world);
     for(let z=-590;z<=-545;z+=7)detail(-250,0.53,z,0.4,0.04,4,paint);
     airportSign('RWY 09',-263,-554,Math.PI/2,7);
@@ -2732,26 +2732,26 @@ body.insideER #c{position:fixed;bottom:0}
     const yellow = emissiveMat('#facc15'), red = emissiveMat('#ef4444'), green = emissiveMat('#22c55e');
     part('airZone', AIR.x1 - AIR.x0, 0.3, AIR.z1 - AIR.z0, cx, 0.25, cz, apron, world).receiveShadows = true;
     part('runway', RUNWAY.x1 - RUNWAY.x0, 0.14, 44, 0, 0.42, RUNWAY_Z, asph, world).receiveShadows = true;
-    for (let x = -250; x <= 250; x += 40) part('rwDash', 22, 0.025, 1.1, x, 0.49, RUNWAY_Z, white, world);
-    for (const x of [-270, 270]) {
+    for (let x = -440; x <= 440; x += 40) part('rwDash', 22, 0.025, 1.1, x, 0.49, RUNWAY_Z, white, world);
+    for (const x of [-470, 470]) {
       for (const dx of [-8, 0, 8]) part('rwThreshold', 2.4, 0.03, 34, x + dx, 0.5, RUNWAY_Z, white, world);
       airportSign(x < 0 ? '09' : '27', x, RUNWAY_Z - 28, Math.PI / 2, 8);
     }
-    for (let x = -270; x <= 270; x += 30) {
+    for (let x = -470; x <= 470; x += 30) {
       for (const z of [RUNWAY_Z - 23, RUNWAY_Z + 23]) part('rwLight', 1.1, 0.7, 1.1, x, 0.62, z, yellow, world);
     }
-    for (let x = -360; x < -280; x += 20) {
-      for (const z of [RUNWAY_Z - 23, RUNWAY_Z + 23]) part('approachLight', 1.3, 1.1, 1.3, x, 0.75, z, x > -320 ? green : red, world);
+    for (let x = -580; x < -500; x += 20) {
+      for (const z of [RUNWAY_Z - 23, RUNWAY_Z + 23]) part('approachLight', 1.3, 1.1, 1.3, x, 0.75, z, x > -540 ? green : red, world);
     }
     const papiWhite = emissiveMat('#f8fafc');
     for (let i = 0; i < 4; i++) {
-      const lamp = part('papiLamp', 3.2, 1.1, 3.2, 170, 1.2, RUNWAY_Z + 34 + i * 5, papiWhite, world);
+      const lamp = part('papiLamp', 3.2, 1.1, 3.2, 300, 1.2, RUNWAY_Z + 34 + i * 5, papiWhite, world);
       lamp.rotation.y = Math.PI / 4;
       papiLights.push(lamp);
     }
     papiLights.forEach(lamp => { lamp.material = papiWhite; });
-    part('taxiway', 560, 0.12, 18, 0, 0.42, RUNWAY_Z + 60, asph, world).receiveShadows = true;
-    for (const x of [-180, 0, 180]) {
+    part('taxiway', 960, 0.12, 18, 0, 0.42, RUNWAY_Z + 60, asph, world).receiveShadows = true;
+    for (const x of [-420, -300, -180, 0, 180, 300, 420]) {
       const taxi = part('taxiConnector', 18, 0.12, 60, x, 0.43, RUNWAY_Z + 30, asph, world);
       taxi.receiveShadows = true;
       for (let z = RUNWAY_Z + 30; z < RUNWAY_Z + 56; z += 8) part('taxiDash', 1.2, 0.025, 5, x, 0.49, z, yellow, world);
@@ -2762,10 +2762,11 @@ body.insideER #c{position:fixed;bottom:0}
     addBuildingCollider(240, -430, 6, 6, 45);
     addHelipad(250, -472, 0.3, 13, 'H1');
     addHelipad(250, -506, 0.3, 13, 'H2');
-    for (const hx of [-200, 0, 200]) {
+    for (const hx of [-440, -340, -200, 0, 200, 340, 440]) {
       box('hangar', 80, 14, 50, hx, 7.25, -690, facadeMat('#9ca3af', 80, 14), world);
       addBuildingCollider(hx, -690, 80, 50, 14);
     }
+    buildAirportExpansion(world, asph);
     const savedGear=gearMeshes;
     for(const gate of stands){
       if(gate.id===game.gate || !['A1','A3','B2'].includes(gate.id))continue;
@@ -2774,6 +2775,63 @@ body.insideER #c{position:fixed;bottom:0}
       addCollider(gate.x,standZ,5,20,5);
     }
     gearMeshes=savedGear;
+  }
+  // International wings, cargo sheds, fuel farm, extra parked jets and a windsock beyond the original terminals.
+  function buildAirportExpansion(W, asph){
+    const glass=mat('#38708b',0.8),shell=mat('#ccd8e3',0.32),steel=mat('#38536a',0.5),accent=[emissiveMat('#37dcd6'),emissiveMat('#ffab42')];
+    const saved=gearMeshes;
+    for(const side of [-1,1]){
+      const x=side*370;
+      part('intlConcourse',130,13,30,x,6.8,-420,glass,W);part('intlRoof',136,1,36,x,13.5,-420,shell,W);
+      addBuildingCollider(x,-420,130,30,14);
+      for(const z of [-435.3,-404.7]){for(let dx=-64;dx<=64;dx+=5)detail(x+dx,6.7,z,0.33,12.7,0.42,steel);detail(x,12.8,z,130,0.32,0.6,accent[side<0?0:1]);}
+      airportSign(side<0?'INTERNATIONAL WEST':'INTERNATIONAL EAST',x,-404,Math.PI,24).position.y=16.4;
+      part('intlApron',150,0.1,90,x,0.32,-478,mat('#4a4f58',0.05),W);
+      for(let k=-2;k<=2;k++)part('intlGateLine',.4,.04,60,x+k*24,0.4,-480,mat('#f4ca41'),W);
+      for(let k=-1;k<=1;k++){
+        if(k===0&&side>0)continue;
+        const parked=buildVehicleModel('plane',['#f4f7fc','#e11d48','#2563eb','#16a34a'][(k+1+(side>0?1:0))%4]);
+        parked.parent=W;parked.scaling.setAll(2.2);parked.position.set(x+k*30,0.45,standZ);
+        addCollider(x+k*30,standZ,5,20,5);
+      }
+      // cargo shed + fuel farm + control cabin on the outer edge
+      box('cargoShed',60,10,36,side*470,5.2,-640,facadeMat('#a3a89f',60,10),W);
+      addBuildingCollider(side*470,-640,60,36,10);
+      for(let t=0;t<3;t++){const fx=side*500,fz=-560+t*18;cyl('fuelTank',{diameter:14,height:11,tessellation:20},fx,5.5,fz,mat('#e5e7eb',.2),W);addCollider(fx,fz,14,14,11,0,'building');cyl('fuelBand',{diameter:14.2,height:1.4,tessellation:20},fx,8,fz,mat(side<0?'#ef4444':'#2563eb',.2),W);}
+    }
+    gearMeshes=saved;
+    // windsock on the east threshold
+    part('windsockPole',.4,10,.4,300,5,-640,mat('#e5e7eb'),W);part('windsock',1.6,1.6,5,300,9.4,-642.5,mat('#f97316',.2),W);
+  }
+  // Island land layers use a depth offset, so island pavement needs a stronger one to show on top of the grass.
+  let _islandAsph=null;
+  function islandAsphalt(){
+    if(!_islandAsph||_islandAsph.getScene()!==scene){_islandAsph=new BABYLON.StandardMaterial('islandAsphalt',scene);_islandAsph.diffuseColor=BABYLON.Color3.FromHexString('#34383d');_islandAsph.specularColor=C3(.02,.02,.02);_islandAsph.zOffset=-10;_islandAsph.zOffsetUnits=-10;}
+    return _islandAsph;
+  }
+  function buildIslandAirportExpansion(W,cz){
+    const saved=gearMeshes;
+    const asph=islandAsphalt();
+    part('islandApron',70,.12,520,130,.55,cz,asph,W);
+    for(let k=-5;k<=5;k++)part('islandApronLine',.3,.04,24,100,.64,cz+k*40,mat('#f4ca41'),W);
+    for(let k=0;k<5;k++){
+      const jet=buildVehicleModel('plane',['#f4f7fc','#e11d48','#2563eb','#16a34a','#f59e0b'][k]);
+      jet.parent=W;jet.scaling.setAll(2.2);jet.position.set(130,.65,cz-200+k*100);
+      addCollider(130,cz-200+k*100,20,22,5);
+    }
+    const paintW=mat('#f8fafc',.05);
+    for(let z=-600;z<=600;z+=50)part('islandRwDash',1.2,.04,22,0,.52,cz+z,paintW,W);
+    for(const z of [-615,615])for(let dx=-24;dx<=24;dx+=8)part('islandRwThreshold',2.4,.04,26,dx,.52,cz+z,paintW,W);
+    // east terminal wing, tower, hangars, fuel farm
+    box('islandIntlTerminal',70,14,30,205,7,cz,facadeMat('#dce9f2',70,14),W);addBuildingCollider(205,cz,70,30,14);
+    part('islandIntlRoof',74,1,34,205,14.5,cz,mat('#ccd8e3',.3),W);
+    marquee(W,'ISLAND INTERNATIONAL',205,10,cz-15.2,38,3.6,'#37dcd6');
+    cyl('islandTower',{diameter:8,height:36,tessellation:16},-150,18,cz+110,mat('#d1d5db',.2),W);
+    cyl('islandTowerCab',{diameter:15,height:5,tessellation:16},-150,38.5,cz+110,emissiveMat('#7dd3fc'),W);addBuildingCollider(-150,cz+110,8,8,41);
+    for(const z of [-260,-180,180,260]){box('islandHangar',60,12,44,-215,6.3,cz+z,facadeMat('#9ca3af',60,12),W);addBuildingCollider(-215,cz+z,60,44,12);}
+    for(let t=0;t<4;t++){const fz=cz-120+t*18;cyl('islandFuelTank',{diameter:14,height:11,tessellation:20},250,5.5,fz-120,mat('#e5e7eb',.2),W);addCollider(250,fz-120,14,14,11,0,'building');}
+    part('islandWindsockPole',.4,10,.4,-100,5,cz-300,mat('#e5e7eb'),W);part('islandWindsock',1.6,1.6,5,-100,9.4,cz-302.5,mat('#f97316',.2),W);
+    gearMeshes=saved;
   }
   function inAirport(x, z) {
     return x > AIR.x0 - BLOCK / 2 && x < AIR.x1 + BLOCK / 2 && z > AIR.z0 - BLOCK / 2 && z < AIR.z1 + BLOCK / 2;
@@ -2868,11 +2926,12 @@ body.insideER #c{position:fixed;bottom:0}
 
     const runway = BABYLON.MeshBuilder.CreateGround('islandRunway', { width: 180, height: 1250 }, scene);
     runway.position.set(0, 0.48, cz);
-    runway.material = mat('#34383d', 0.02);
+    runway.material = islandAsphalt();
     runway.parent = world;
     for (const z of [-300,-150,150,300]) part('runwayLight',1.2,0.12,1.2,-95,0.58,cz+z,emissiveMat('#fef3a6'),world);
     for (const z of [-300,-150,150,300]) part('runwayLight',1.2,0.12,1.2,95,0.58,cz+z,emissiveMat('#fef3a6'),world);
     box('islandAirportTerminal',48,12,26,-150,6,cz,facadeMat('#dce9f2',48,12),world);
+    buildIslandAirportExpansion(world,cz);
 
     for (const [x,z] of [[-420,cz+220],[420,cz+220],[-420,cz-220],[420,cz-220]]) {
       box('resortHotel',42,18,24,x,9,z,facadeMat('#dce8f1',42,18),world);

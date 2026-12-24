@@ -140,7 +140,7 @@ awards Explorer Points.
 
 | Place | Where | What is inside |
 | --- | --- | --- |
-| Airport terminal | Mainland terminal, island airport and runway-side gate | Live departures boards, windows onto the apron, a jet bridge and a walkable airliner cabin. Press E in the cabin to fly to the resort airport |
+| Airport terminal | Mainland terminal (now with a 1 km runway, international wings, cargo sheds and fuel farm), island airport and runway-side gate | Live departures boards, windows onto the apron, a jet bridge and a walkable airliner cabin. Press E in the cabin to fly to the resort airport |
 | Subway | River Line station entrance | A tunnel platform with a train every 20 seconds. Board when the doors open, ride to the next station and hop off |
 | Condos and hotel | Harbour Condo, Maple Towers, Sunset Heights, Grand Hotel | Lobby with pool, hot tub and gym, working stairs and elevator, swinging suite doors and a sky lounge |
 | Supermarkets, mall, pet store | Mainland, island and Blocktown | Aisles, food court, aquariums and roaming pets, checkouts and sliding doors |
