@@ -166,5 +166,6 @@ roads with crosswalks and street lamps. It includes:
   four-deck parking garage.
 - **Parks** with a pond and fountain, playground, gazebo and picnic tables, a
   neighbourhood soccer pitch with players, a basketball court and a skate park.
+- **Townsfolk** stroll the sidewalks, and **Start in Blocktown** on the start menu spawns you in the plaza.
 - **Classic downtown** - brick apartments, a columned bank, the Grand Hotel, a
   cinema, a diner and a clock tower whose hands follow real time.

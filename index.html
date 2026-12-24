@@ -323,7 +323,7 @@ body.insideER #c{position:fixed;bottom:0}
     </div>
 
     <button id="startArcade">Start at Arcade</button>
-    <button id="startResort">🏝 Start at Resort</button><button id="startER">✚ Start at ER</button><span class="dim small">Walk up to Emergency and press E to enter Resus Bay 2. Keyboard and mouse required.</span>
+    <button id="startResort">🏝 Start at Resort</button><button id="startTown">🏙 Start in Blocktown</button><button id="startER">✚ Start at ER</button><span class="dim small">Walk up to Emergency and press E to enter Resus Bay 2. Keyboard and mouse required.</span>
     <p id="railNote" class="dim" hidden>River Line · Five stations and a return journey. Stop within 9 m and press E to board. Get within 2 m for a streak bonus.</p>
     <p id="homeNote" class="dim" hidden>Look for a teal door and a gold porch light. Press E at the door to explore a house, then E to leave.</p>
     <div class="settings-grid">
@@ -5638,7 +5638,7 @@ body.insideER #c{position:fixed;bottom:0}
   }
 
   // ---------- Blocktown: a blocky downtown with a mall, parks, parking, classic brick buildings, a stadium and a concert arena ----------
-  const district={cx:1150,cz:-1110,live:null,t:0,clock:null,kids:[],beams:[],signs:[]};
+  const district={cx:1150,cz:-1110,live:null,t:0,clock:null,kids:[],beams:[],signs:[],walkers:[]};
   function buildCityDistrict(){
     const CX=district.cx,CZ=district.cz,rnd=rng(777);
     const W=world;
@@ -5882,7 +5882,7 @@ body.insideER #c{position:fixed;bottom:0}
     }
     {
       // plaza: fountain + clock tower
-      part('plazaFloor',100,.08,100,CX,.22,CZ,mat('#c9c1b0',.05),W);
+      part('plazaFloor',100,.08,100,CX,.22,CZ,mat('#857e70',.05),W);
       for(let i=-8;i<=8;i++){detail(CX+i*6,.28,CZ,.12,.03,100,mat('#b3aa97',.03));detail(CX,.28,CZ+i*6,100,.03,.12,mat('#b3aa97',.03));}
       cyl('plazaFountain',{diameter:16,height:1.2,tessellation:32},CX,.8,CZ,mat('#d4d4d8',.2),W);
       cyl('plazaWater',{diameter:14,height:.1,tessellation:32},CX,1.42,CZ,emissiveMat('#38bdf8'),W);
@@ -5985,6 +5985,14 @@ body.insideER #c{position:fixed;bottom:0}
       for(let k=0;k<7;k++)tree(sx-85+k*28,sz+82,1);
       place(sx,sz-8,14,'Play on the neighbourhood pitch',()=>{hudStatus('Pickup soccer · the kids wave you over.');awardExplorerPoints(5,'Pickup game');});
     }
+    // townsfolk and fans strolling the sidewalks
+    for(let i=0;i<40;i++){
+      const bu=[-224,0,224][Math.floor(rnd()*3)],bv=[-224,0,224][Math.floor(rnd()*3)];
+      const half=88+rnd()*5,sp=1.1+rnd()*.9,dir=rnd()<.5?-1:1;
+      const shirts=['#ef4444','#3b82f6','#f8fafc','#facc15','#22c55e','#a855f7','#f97316','#14b8a6'];
+      const p=blockyPerson(W,0,.26,0,shirts[Math.floor(rnd()*shirts.length)],['#f1c27d','#c68642','#8d5524','#ffdbac'][Math.floor(rnd()*4)],['#111827','#1e3a8a','#78350f'][Math.floor(rnd()*3)]);
+      district.walkers.push({p,cx:CX+bu,cz:CZ+bv,half,s:rnd()*4*half*2,sp,dir});
+    }
     // gateway pylon sign
     part('blocktownPylon',3,14,3,CX-110-14,7,CZ+330-10,mat('#1e3a8a',.2),W);
     marquee(W,'BLOCKTOWN',CX-110-14,16,CZ+330-8.4,18,3.6,'#7dd3fc',true);
@@ -5999,6 +6007,16 @@ body.insideER #c{position:fixed;bottom:0}
     if(district.clock){const d=new Date();const m=d.getMinutes()+d.getSeconds()/60,hh=(d.getHours()%12)+m/60;district.clock.mh.rotation.z=-m/60*Math.PI*2;district.clock.hh.rotation.z=-hh/12*Math.PI*2;}
     // searchlights
     district.beams.forEach((b,i)=>{b.piv.rotation.x=Math.sin(t*.6+i*2)*.5+.1*b.ph;b.piv.rotation.z=Math.cos(t*.45+i)*.6;b.bm.emissiveColor=BABYLON.Color3.FromHSV((t*40+i*90)%360,.7,1);});
+    // pedestrians loop around their block
+    for(const w of district.walkers){
+      w.s=(w.s+w.sp*dt*w.dir+8*w.half)%(8*w.half);
+      const L=2*w.half,e=Math.floor(w.s/L),f=(w.s%L)-w.half;
+      let x,z,hd;
+      if(e===0){x=f;z=-w.half;hd=Math.PI/2;}else if(e===1){x=w.half;z=f;hd=0;}else if(e===2){x=-f;z=w.half;hd=-Math.PI/2;}else{x=-w.half;z=-f;hd=Math.PI;}
+      w.p.position.set(w.cx+x,.26+Math.abs(Math.sin(t*5+w.s))*.03,w.cz+z);
+      w.p.rotation.y=hd+(w.dir<0?Math.PI:0);
+      const sw=Math.sin(t*6+w.s)*.6;w.p.legs[0].rotation.x=sw;w.p.legs[1].rotation.x=-sw;w.p.arms[0].rotation.x=-sw;w.p.arms[1].rotation.x=sw;
+    }
     // kids' pitch
     district.kids.forEach((k,i)=>{
       const a=t*.7+k.ph,x=k.cx+k.rx*.7+Math.sin(a)*10+Math.sin(t*.2+k.ph)*6,z=k.cz+Math.cos(a*1.2)*8;
@@ -7022,10 +7040,10 @@ body.insideER #c{position:fixed;bottom:0}
   // ---------- start / menu ----------
   async function startGame(atER=false) {
     const btn = $('start');
-    btn.disabled = $('startArcade').disabled = $('startER').disabled = $('startResort').disabled = true;
+    btn.disabled = $('startArcade').disabled = $('startER').disabled = $('startResort').disabled = $('startTown').disabled = true;
     setMsg('Preparing…');
     const worldNames = { toronto: 'Toronto', osm: 'OpenStreetMap', esri: 'Satellite', urban: 'Urban OBJ' };
-    await loader.show((worldNames[game.world] || game.world) + (atER === 'resort' ? ' · Resort' : atER === 'arcade' ? ' · Arcade' : ''));
+    await loader.show((worldNames[game.world] || game.world) + (atER === 'resort' ? ' · Resort' : atER === 'town' ? ' · Blocktown' : atER === 'arcade' ? ' · Arcade' : ''));
     let loaded = false;
     try {
       if(game.mode==='ambulance'){
@@ -7132,6 +7150,8 @@ body.insideER #c{position:fixed;bottom:0}
         }
         if(atER==='arcade'){
           spawn=[arcadeDoor.x,arcadeDoor.z-4,0];guideArcade=true;
+        }else if(atER==='town'){
+          spawn=[district.cx,district.cz+34,Math.PI];
         }else if(atER==='resort'){
           spawn=[350,resort.lakeZ+205,Math.PI/2];
         }else if(atER){
@@ -7173,7 +7193,7 @@ body.insideER #c{position:fixed;bottom:0}
       setMsg('Could not start: ' + e.message);
     } finally {
       if (loaded) loader.finish(); else loader.hide();
-      btn.disabled = $('startArcade').disabled = $('startER').disabled = $('startResort').disabled = false;
+      btn.disabled = $('startArcade').disabled = $('startER').disabled = $('startResort').disabled = $('startTown').disabled = false;
       $('resume').style.display = game.running ? 'block' : 'none';
     }
   }
@@ -7383,6 +7403,7 @@ body.insideER #c{position:fixed;bottom:0}
   $('startArcade').onclick=()=>startOutside('arcade');
   $('startER').onclick=()=>startOutside('er');
   $('startResort').onclick=()=>startOutside('resort');
+  $('startTown').onclick=()=>startOutside('town');
   function startOutside(place){
     game.mode='walk';game.cam='chase';game.carChoice=place==='er'?'ambulance':'car';
     if(['osm','esri','urban'].includes(game.world))game.world='toronto';
