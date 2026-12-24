@@ -197,6 +197,13 @@ body.insideER #c{position:fixed;bottom:0}
 #departures th{color:#93c5fd}
 #departures td:last-child,#departures th:last-child{text-align:right}
 #departures .missed{color:#94a3b8;text-decoration:line-through}
+#pcScreen{width:min(1000px,96vw);padding:0;border:1px solid #475569;border-radius:12px;background:#0b1220;color:#e2e8f0}
+#pcScreen::backdrop{background:#000a}
+#pcScreen header,#pcScreen footer{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:8px 12px;background:#111c30}
+#pcScreen header span{display:flex;gap:6px}
+#pcScreen button.on{background:#2563eb;color:#fff}
+#pcScreen a{color:#93c5fd;font-size:13px}
+#pcFrame{display:block;width:100%;height:min(70vh,600px);border:0;background:#fff}
 #externalCabinet{display:none;width:100%;height:min(68vh,520px);border:1px solid #334155;border-radius:10px;background:white}
 #externalFallback{display:none;width:100%;margin-top:8px;padding:10px;border:1px solid #64748b;border-radius:10px;background:#111827;color:#e5e7eb;text-align:center;text-decoration:none}
 #featurePanel{position:fixed;left:50%;bottom:92px;transform:translateX(-50%);display:none;width:min(620px,calc(100% - 28px));z-index:5;padding:12px 14px;border:1px solid #64748b;border-radius:14px;background:#07111fee;color:#e2e8f0;box-shadow:0 18px 60px #0009}
@@ -217,6 +224,12 @@ body.insideER #c{position:fixed;bottom:0}
 <div id="arcadeHelp" hidden><strong id="arcPrompt">Choose a cabinet</strong>
   W/S walk · A/D turn · Z/X sidestep <button id="arcExit">Exit to city</button>
 </div>
+<dialog id="pcScreen" aria-label="Library computer">
+  <header><strong id="pcTitle">Library computer</strong><span><button data-pc="win7">Windows 7</button><button data-pc="haha">haha</button></span></header>
+  <div id="pcBlock" style="display:none;flex-direction:column;align-items:center;justify-content:center;gap:14px;height:min(70vh,600px);background:linear-gradient(135deg,#0a3d78,#1d82c8,#0a2a55);text-align:center;padding:20px"><div style="font-size:64px">🖥️</div><h2 style="margin:0">Windows 7 simulator</h2><p style="max-width:460px;margin:0">This site can't be shown inside the game, so it opens in its own tab. Come back here when you are done.</p><a id="pcLaunch" target="_blank" rel="noopener noreferrer" style="background:#38bdf8;color:#04121f;padding:12px 24px;border-radius:10px;font-weight:800;font-size:16px;text-decoration:none">Launch Windows 7</a></div>
+  <iframe id="pcFrame" title="Library computer screen" allow="fullscreen; clipboard-write" allowfullscreen sandbox="allow-scripts allow-same-origin allow-popups allow-forms allow-pointer-lock"></iframe>
+  <footer><span class="small">Pick a program above. Esc leaves the computer.</span><a id="pcOpen" target="_blank" rel="noopener noreferrer">Open in a new tab</a><button id="pcClose">Leave computer</button></footer>
+</dialog>
 <dialog id="cabinet" aria-label="Arcade game">
   <header><strong id="cabName"></strong><span id="cabScore"></span></header>
   <main><canvas id="gameScreen" width="640" height="400" tabindex="0"></canvas><iframe id="externalCabinet" title="External arcade game" allow="fullscreen" allowfullscreen sandbox="allow-scripts allow-same-origin allow-popups allow-forms"></iframe><button id="cabStart">Start game</button></main>
@@ -4581,6 +4594,9 @@ body.insideER #c{position:fixed;bottom:0}
   $('cabBack').onclick=closeCabinet;
   $('cabinet').addEventListener('cancel',()=>{$('externalCabinet').src='about:blank';$('externalFallback').style.display='none';});
   $('arcExit').onclick=()=>leaveHouse();
+  $('pcClose').onclick=closeLibraryPC;
+  $('pcScreen').addEventListener('cancel',()=>{$('pcFrame').src='about:blank';$('pcFrame').dataset.site='';});
+  document.querySelectorAll('#pcScreen [data-pc]').forEach(b=>b.onclick=()=>openLibraryPC(b.dataset.pc));
   canvas.addEventListener('click',e=>{
     if(!room?.arcade||game.paused||roomLook.moved)return;
     const hit=scene.pick(e.clientX,e.clientY);
@@ -5845,7 +5861,7 @@ body.insideER #c{position:fixed;bottom:0}
       // trees
       for(let i=0;i<46;i++){
         const x=px+(rnd()-.5)*176,z=pz+(rnd()-.5)*176;
-        if(Math.abs(x-px)<6||Math.abs(z-pz)<6||Math.hypot(x-px,z-pz)<22)continue;
+        if(Math.abs(x-px)<6||Math.abs(z-pz)<6||Math.hypot(x-px,z-pz)<22||(x>px+28&&x<px+84&&z<pz-24&&z>pz-72))continue;
         tree(x,z,.9+rnd()*.5);
       }
       // benches along the paths
@@ -5873,6 +5889,21 @@ body.insideER #c{position:fixed;bottom:0}
       const roof=BABYLON.MeshBuilder.CreateCylinder('gazeboRoof',{diameterTop:0,diameterBottom:19,height:3.4,tessellation:4},scene);roof.rotation.y=Math.PI/4;roof.position.set(zx,7.6,zz);roof.material=mat('#7f1d1d',.1);roof.parent=W;
       // picnic tables
       for(let k=0;k<4;k++){const x=px-50+k*14,z=pz+60;part('picnicTable',3.2,.2,1.4,x,1.1,z,mat('#a16207',.1),W);part('picnicBench',3.2,.4,.5,x,.7,z+1.2,mat('#a16207',.1),W);part('picnicBench',3.2,.4,.5,x,.7,z-1.2,mat('#a16207',.1),W);}
+      // public library on the north-east corner of the park
+      {
+        const lx=px+55,lz=pz-60,lw=46,ld=22,lh=12;
+        box('libraryBody',lw,lh,ld,lx,lh/2,lz,facadeMat('#d9c9a8',lw,lh),W);
+        part('libraryCornice',lw+1.4,1.2,ld+1.4,lx,lh+.6,lz,mat('#efe8d6',.1),W);
+        part('libraryPediment',20,3,3,lx,lh+2.7,lz+ld/2-1,mat('#efe8d6',.1),W);
+        part('libraryPlinth',lw+1,1,ld+1,lx,.5,lz,mat('#8b8575',.1),W);
+        for(let k=-3;k<=3;k++)cyl('libraryColumn',{diameter:1.3,height:lh-1.5,tessellation:14},lx+k*5.4,(lh-1.5)/2+1,lz+ld/2+2.6,mat('#efe8d6',.1),W);
+        part('libraryPortico',lw*.8,1.2,5.6,lx,lh-.4,lz+ld/2+2.4,mat('#efe8d6',.1),W);
+        for(let k=0;k<4;k++)part('libraryStep',lw*.82-k*1.6,.35,3-k*.5,lx,.18+k*.35,lz+ld/2+5.6-k*.4,mat('#b8b2a2',.1),W);
+        part('libraryDoor',6,4,.3,lx,2.4,lz+ld/2+.2,mat('#5a3d25',.2),W);
+        marquee(W,'PUBLIC LIBRARY',lx,lh-3,lz+ld/2+5.3,20,2.8,'#fde68a',true);
+        addBuildingCollider(lx,lz,lw,ld,lh);
+        place(lx,lz+ld/2+9,8,'Enter the Public Library',()=>visitLibrary({x:lx,z:lz+ld/2+11,h:0,text:'Outside · Public Library'}));
+      }
       place(px,pz+16,16,'Rest in the park',()=>{hudStatus('Blocktown Park · ducks, picnic tables and a playground');awardExplorerPoints(5,'Blocktown Park');});
     }
     // ---------- CLASSIC DOWNTOWN (block 0,0) ----------
@@ -6269,6 +6300,192 @@ body.insideER #c{position:fixed;bottom:0}
       const cr=part('streetTreeCrown',3,3,3,x,3.6,z,mat('#2f7a37',.02),W);
       addCollider(x,z,.8,.8,5);
     }
+  }
+
+  // ---------- public library: stacks of readable books and a computer lab that opens a Windows 7 simulator or the haha page ----------
+  const PC_SITES={
+    win7:{label:'Windows 7',url:'https://win7simu.visnalize.com/',note:'Windows 7 simulator',embed:false},
+    haha:{label:'haha',url:'https://milottc.github.io/haha/',note:'milottc.github.io/haha',embed:true}
+  };
+  function openLibraryPC(site='win7'){
+    const dlg=$('pcScreen'),frame=$('pcFrame'),s=PC_SITES[site]||PC_SITES.win7;
+    for(const k in held)delete held[k];
+    $('pcTitle').textContent='Library computer · '+s.note;
+    $('pcOpen').href=s.url;
+    document.querySelectorAll('#pcScreen [data-pc]').forEach(b=>b.classList.toggle('on',b.dataset.pc===site));
+    // The Windows 7 simulator refuses to be framed (X-Frame-Options), so it opens in its own tab.
+    $('pcBlock').style.display=s.embed?'none':'flex';frame.style.display=s.embed?'block':'none';
+    $('pcLaunch').href=s.url;
+    if(s.embed){if(frame.dataset.site!==site||!frame.src||frame.src==='about:blank'){frame.src=s.url;frame.dataset.site=site;}}
+    else{frame.src='about:blank';frame.dataset.site='';}
+    if(!dlg.open)dlg.showModal();
+  }
+  function closeLibraryPC(){
+    const dlg=$('pcScreen');if(dlg.open)dlg.close();
+    $('pcFrame').src='about:blank';$('pcFrame').dataset.site='';
+  }
+  const LIBRARY_BOOKS={
+    fiction:{title:'Fiction stacks',books:[
+      ['Moby-Dick · Herman Melville','"Call me Ishmael." A sailor tells of a captain and the white whale he cannot let go.'],
+      ['Alice in Wonderland · Lewis Carroll','Alice follows a hurrying rabbit down a hole and lands in a world where the rules keep changing.'],
+      ['Pride and Prejudice · Jane Austen','"It is a truth universally acknowledged..." A sharp, funny story of manners, money and misjudged first impressions.'],
+      ['Treasure Island · R. L. Stevenson','A map, a boy and a ship full of pirates. Home of the one-legged Long John Silver.']]},
+    science:{title:'Science stacks',books:[
+      ['The Voyage of the Beagle · Charles Darwin','A young naturalist sails round the world and starts noticing how living things differ from island to island.'],
+      ['Relativity · Albert Einstein','A short, readable explanation of why time and space are not as fixed as they look.'],
+      ['Experiments With Plants · Gregor Mendel','Counting peas, one generation after another, to find the rules of inheritance.'],
+      ['The Stars · every library','Fun fact: the light you see from some stars left them before people wrote any books at all.']]},
+    history:{title:'History stacks',books:[
+      ['Ancient Rome in 10 Maps','Roads, aqueducts and legions: how a small city on a river ended up running a world.'],
+      ['The Age of Sail','Wooden ships, trade winds and why a good cook was as valued as a good captain.'],
+      ['How Cities Grew','From market squares to subways: the story of why people crowd together and how they keep it moving.'],
+      ['Flight: The First Century','Gliders, bicycles-turned-airplanes and the short hop in 1903 that changed travel for good.']]},
+    classics:{title:'Classics wall',books:[
+      ['Grimm\'s Fairy Tales','Gingerbread houses, glass slippers and plenty of dark forests.'],
+      ['Aesop\'s Fables','Short tales with a moral: the tortoise and the hare, and the boy who cried wolf.'],
+      ['Sherlock Holmes · A. Conan Doyle','"You see, but you do not observe." A detective, a doctor and a violin.'],
+      ['The Jungle Book · Rudyard Kipling','Mowgli grows up with a wolf pack, a bear and a very opinionated panther.']]},
+    kids:{title:'Story corner',books:[
+      ['The Little Block That Could','A tiny cube pushes a train up a hill. "I think I can, I think I can!"'],
+      ['Goodnight, Blocktown','Every window in the city goes dark, one by one, until only the stadium floodlights are left.'],
+      ['Percy the Pelican','A pelican from Pelican Rock learns to take the ferry.']]}
+  };
+  function showBookShelf(key){
+    const sec=LIBRARY_BOOKS[key];if(!sec)return;
+    const html='<p class="small">Pick a book off the shelf.</p><div class="actions">'+sec.books.map((b,i)=>'<button data-book="'+i+'">'+b[0].split(' · ')[0]+'</button>').join('')+'<button id="closeFeature">Close</button></div><p class="small" id="bookText" style="margin-top:10px"></p>';
+    showFeaturePanel(sec.title,html);
+    $('featurePanel').querySelectorAll('[data-book]').forEach(b=>b.onclick=()=>{
+      const bk=sec.books[+b.dataset.book];
+      $('bookText').innerHTML='<strong>'+bk[0]+'</strong><br>'+bk[1];
+      const id='book:'+key+':'+b.dataset.book;
+      room&&(room.read=room.read||new Set());
+      if(room&&!room.read.has(id)){room.read.add(id);awardExplorerPoints(3,'Read a book');}
+    });
+    $('closeFeature').onclick=hideFeaturePanel;
+    document.activeElement?.blur?.();
+  }
+  function visitLibrary(exitPos){
+    const HX=26,HZ=19,H=7.2;
+    const r=openRoom('library',-600,{limits:{x:HX-.8,zMin:-HZ+.5,zMax:HZ-.7},ly:H-.9,range:90,intensity:.8,tint:C3(1,.95,.86),
+      title:'Blocktown Public Library',help:'W/S walk · A/D turn · drag to look · wheel to zoom · E use things · south doors to leave',exit:exitPos,
+      onLeave:()=>{hideFeaturePanel();closeLibraryPC();if(r.pcTex){r.pcTex.dispose();r.pcMat.dispose();}}});
+    r.kind2='library';
+    const rnd=rng(31415);
+    const it=(...a)=>rItem(r,...a);
+    it('wood floor',HX*2,.12,HZ*2,0,-.06,0,'#8a6a46');
+    for(let x=-HX+1;x<HX;x+=2)it('floor plank',.04,.02,HZ*2,x,.01,0,'#7a5a3a');
+    it('rug',16,.03,10,2,.03,-5,'#7f1d1d');it('rug border',16.6,.02,10.6,2,.02,-5,'#d6b56a');
+    it('ceiling',HX*2,.12,HZ*2,0,H+.06,0,'#f3ede0');
+    for(let x=-HX+5;x<HX;x+=7)it('lamp strip',.5,.05,HZ*2-4,x,H-.02,0,'#fff3c9',false,true);
+    for(const x of [-HX,HX])it('side wall',.2,H,HZ*2,x,H/2,0,'#e9dcc0');
+    it('north wall',HX*2,H,.2,0,H/2,HZ,'#e9dcc0');
+    it('south wall left',HX-3,H,.2,-(HX+3)/2,H/2,-HZ,'#e9dcc0');it('south wall right',HX-3,H,.2,(HX+3)/2,H/2,-HZ,'#e9dcc0');
+    it('south wall top',6,H-3.4,.2,0,3.4+(H-3.4)/2,-HZ,'#e9dcc0');
+    rSlidingDoors(r,0,-HZ,6,3.4,'#9ad7f0');
+    marquee(r.root,'EXIT',0,3.7,-HZ+.2,2.6,.6,'#34d399',true);
+    marquee(r.root,'PUBLIC LIBRARY',0,H-1.2,HZ-.25,14,1.8,'#fde68a');
+    // arched-style windows on the west wall
+    for(const z of [-14,-8,-2]){it('window',.1,3.4,3.6,-HX+.12,3.6,z,'#bfe3f5',false,true);it('window frame',.14,3.6,.2,-HX+.12,3.6,z,'#5a3d25');it('window sill',.3,.2,3.8,-HX+.18,1.8,z,'#5a3d25');}
+    // ----- books (thin instances, one mesh per colour) -----
+    const palette=['#b91c1c','#1d4ed8','#15803d','#a16207','#6d28d9','#0f766e','#be185d','#374151','#c2410c','#e5e7eb'];
+    const batches=palette.map(()=>[]);
+    function stock(cx,cz,len,alongZ,side,levels,h,yBase=.15){
+      const gap=h/levels;
+      for(let l=0;l<levels;l++){
+        const y0=yBase+l*gap+.06;
+        let t=-len/2+.1;
+        while(t<len/2-.15){
+          const w=.05+rnd()*.09,bh=gap*(.55+rnd()*.38),ci=Math.floor(rnd()*palette.length);
+          if(rnd()<.06){t+=.25;continue;}
+          const p=t+w/2;
+          const x=alongZ?cx+side*.46:cx+p,z=alongZ?cz+p:cz+side*.46;
+          const dx=alongZ?.38:w,dz=alongZ?w:.38;
+          batches[ci].push(dx,0,0,0, 0,bh,0,0, 0,0,dz,0, x,y0+bh/2,z,1);
+          t+=w+.012;
+        }
+      }
+    }
+    function bookcase(cx,cz,len,alongZ,sides,h=3.6,levels=5){
+      const w=alongZ?.5:len,d=alongZ?len:.5;
+      it('bookcase core',w,h,d,cx,h/2,cz,'#5a3d25');
+      const gap=h/levels;
+      for(let l=0;l<=levels;l++)it('shelf plank',alongZ?1.4:len,.06,alongZ?len:1.4,cx,.12+l*gap,cz,'#6b4a2f');
+      it('bookcase top',alongZ?1.5:len+.1,.1,alongZ?len+.1:1.5,cx,h+.2,cz,'#5a3d25');
+      for(const s of sides)stock(cx,cz,len,alongZ,s,levels,h);
+      r.obstacles.push({x:cx,z:cz,w:alongZ?.95:len/2+.2,d:alongZ?len/2+.2:.95});
+    }
+    // wall cases (north and west)
+    for(let x=-HX+3;x<HX-1;x+=6){bookcase(x,HZ-.75,5.8,false,[-1],5.2,7);}
+    for(let z=0;z<HZ-3;z+=6){bookcase(-HX+.75+0,z+3,5.8,true,[1],5.2,7);}
+    // freestanding stacks
+    for(const [x,label,col] of [[-14,'FICTION','#fca5a5'],[-5,'SCIENCE','#93c5fd'],[4,'HISTORY','#fcd34d']]){
+      bookcase(x,5,14,true,[-1,1]);
+      marquee(r.root,label,x,5.4,5,4,.7,col).rotation.y=Math.PI/2;
+    }
+    // reading tables with chairs and lamps
+    for(const [tx,tz] of [[-14,-10],[-6,-12],[3,-13]]){
+      it('table',3.6,.12,1.8,tx,.8,tz,'#7a5a3a');
+      for(const sx of [-1.5,1.5])for(const sz of [-.7,.7])it('table leg',.12,.8,.12,tx+sx,.4,tz+sz,'#5a3d25');
+      it('desk lamp',.3,.5,.3,tx,1.15,tz,'#facc15',false,true);
+      for(const sx of [-1,1])for(const sz of [-1.6,1.6])it('chair',.7,.9,.7,tx+sx*.9,.45,tz+sz,'#92400e');
+      r.obstacles.push({x:tx,z:tz,w:2,d:1.1});
+      for(let k=0;k<3;k++)part('open book',.5,.05,.38,tx-1+k*.9,.9,tz+(k%2?.2:-.2),mat(palette[(k*3)%10],.1),r.root);
+    }
+    r.spots.push({x:-6,z:-10,r:6,label:'Sit and read quietly',msg:'You read a chapter in the quiet hum of the reading room.',points:5,reward:'Quiet reading'});
+    // circulation desk
+    it('circulation desk',9,1.15,1.6,9,.58,-9,'#6b4a2f',true);
+    it('desk top',9.3,.1,1.9,9,1.2,-9,'#c9a27a');
+    marquee(r.root,'CHECK OUT',9,3.6,-9,4,.8,'#fbbf24',true);
+    r.spots.push({x:9,z:-11.2,r:3,label:'Get a library card',msg:'The librarian stamps your new library card. Happy reading!',points:5,reward:'Library card'});
+    // computer lab along the east wall
+    const lab=new BABYLON.DynamicTexture('libPC',{width:512,height:320},scene,false);
+    {const c=lab.getContext();
+     const g=c.createLinearGradient(0,0,512,320);g.addColorStop(0,'#0a3d78');g.addColorStop(.5,'#1d82c8');g.addColorStop(1,'#0a2a55');c.fillStyle=g;c.fillRect(0,0,512,320);
+     c.fillStyle='rgba(255,255,255,.08)';for(let i=0;i<6;i++){c.beginPath();c.ellipse(120+i*52,80,150,34,.5,0,6.3);c.fill();}
+     c.fillStyle='#0e1b2e';c.fillRect(0,288,512,32);
+     c.fillStyle='#38bdf8';c.beginPath();c.arc(22,304,13,0,6.3);c.fill();c.fillStyle='#fff';c.fillRect(17,299,4,4);c.fillRect(23,299,4,4);c.fillRect(17,305,4,4);c.fillRect(23,305,4,4);
+     c.fillStyle='#e2e8f0';c.font='16px sans-serif';c.fillText('Library PC · Windows 7',60,310);
+     for(let i=0;i<4;i++){c.fillStyle='#f8fafc';c.fillRect(24,24+i*64,34,34);c.font='12px sans-serif';c.fillText(['Win7','haha','Books','Trash'][i],24,72+i*64);}
+     lab.update();}
+    const labMat=new BABYLON.StandardMaterial('libPCmat',scene);labMat.diffuseColor=C3(0,0,0);labMat.emissiveTexture=lab;labMat.disableLighting=true;
+    r.pcTex=lab;r.pcMat=labMat;
+    for(let i=0;i<6;i++){
+      const z=-4+i*3.4,x=HX-1.5;
+      it('pc desk',1.6,.75,2.8,x,.4,z,'#cbd5e1',true);
+      it('keyboard',.5,.04,1.1,x-.6,.8,z,'#1f2937');
+      it('monitor stand',.2,.3,.5,x+.1,.95,z,'#1f2937');
+      it('monitor',.12,1.1,1.7,x+.3,1.55,z,'#111827');
+      const pl=BABYLON.MeshBuilder.CreatePlane('pcScreenFace',{width:1.55,height:.96},scene);pl.parent=r.root;pl.position.set(x+.23,1.58,z);pl.rotation.y=Math.PI/2;pl.material=labMat;
+      it('pc chair',.6,.9,.6,x-1.6,.45,z,'#1e3a8a');
+      r.spots.push({x:x-1.6,z,r:2.2,label:'Use the computer',msg:'',act:()=>{openLibraryPC('win7');},points:5,reward:'Computer lab'});
+    }
+    marquee(r.root,'COMPUTER LAB',HX-.4,4.4,5,6,.9,'#7dd3fc').rotation.y=-Math.PI/2;
+    // kids' story corner
+    it('kids rug',9,.03,7,-19,.03,-12,'#2563eb');
+    for(const [bx,bz,c] of [[-21,-14,'#ef4444'],[-19,-10.5,'#facc15'],[-16.5,-13,'#22c55e'],[-22,-10,'#a855f7']])it('bean bag',1.3,.7,1.3,bx,.35,bz,c);
+    it('low shelf',5,1,.5,-19,.5,-17.6,'#fbbf24',true);
+    marquee(r.root,'KIDS STORY CORNER',-19,3.2,-18.7,5,.8,'#fbbf24',true);
+    // globe, ladder and plants
+    cyl('globe',{diameter:1.2,height:1.2,tessellation:16},-22,1.6,3,mat('#2563eb',.3),r.root);it('globe stand',.12,1,.12,-22,.5,3,'#5a3d25');
+    it('library ladder',.15,3.4,.6,-HX+1.6,1.7,10,'#8a6a46');
+    for(const [px,pz] of [[22,-16],[-24,16],[24,17]]){it('planter',.9,.7,.9,px,.35,pz,'#8b5e3c');part('plant',1.1,1.3,1.1,px,1.3,pz,mat('#2f7a37',.05),r.root);}
+    // reading spots at the shelves
+    const section=(x,z,label,key)=>r.spots.push({x,z,r:3.6,label,msg:'',act:()=>showBookShelf(key)});
+    section(-14,-1,'Browse the Fiction stacks','fiction');
+    section(-5,-1,'Browse the Science stacks','science');
+    section(4,-1,'Browse the History stacks','history');
+    section(0,HZ-2.4,'Browse the Classics wall','classics');
+    section(-19,-14,'Read a children\'s story','kids');
+    // batch flush
+    batches.forEach((arr,i)=>{
+      if(!arr.length)return;
+      const m=BABYLON.MeshBuilder.CreateBox('books',{size:1},scene);m.parent=r.root;m.material=mat(palette[i],.2);m.isPickable=false;
+      m.thinInstanceSetBuffer('matrix',new Float32Array(arr),16,true);m.thinInstanceRefreshBoundingInfo();m.alwaysSelectAsActiveMesh=true;
+    });
+    r.exitSpot={x:0,z:-HZ+.6};
+    player.x=0;player.z=-HZ+3.4;player.h=0;player.speed=0;
+    cam.position.set(player.x,r.baseY+1.62,player.z);
+    hudStatus('Blocktown Public Library · pull a book off the shelf, or try the computer lab');
   }
 
   // ---------- underground subway: a train every 20 seconds you can board and ride between stations ----------
@@ -7491,7 +7708,7 @@ body.insideER #c{position:fixed;bottom:0}
   }
 
   addEventListener('keydown', e => {
-    if($('cabinet').open)return;
+    if($('cabinet').open||$('pcScreen').open)return;
     if(room?.arcade&&!game.paused){
       if(e.code==='KeyC'||e.code==='KeyR'||e.code==='KeyT'||e.code==='KeyY')return;
       if(e.code==='Escape'){leaveHouse();return;}

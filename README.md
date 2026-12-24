@@ -144,6 +144,7 @@ awards Explorer Points.
 | Subway | River Line station entrance | A tunnel platform with a train every 20 seconds. Board when the doors open, ride to the next station and hop off |
 | Condos and hotel | Harbour Condo, Maple Towers, Sunset Heights, Grand Hotel | Lobby with pool, hot tub and gym, working stairs and elevator, swinging suite doors and a sky lounge |
 | Supermarkets, mall, pet store | Mainland, island and Blocktown | Aisles, food court, aquariums and roaming pets, checkouts and sliding doors |
+| Public library | Blocktown Park, north-east corner | Stacks of readable books (read a book for Explorer Points), a kids' story corner, a circulation desk and a computer lab. Each PC opens a pop-up with the milottc.github.io/haha page, or a launcher for the online Windows 7 simulator (that site refuses to be embedded, so it opens in a new tab) |
 | Houses | Every house | Front doors swing open as you approach |
 
 Every ferry stop has a terminal: a waiting shelter, ticket kiosk, a live timetable
