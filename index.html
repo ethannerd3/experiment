@@ -2851,6 +2851,8 @@ body.insideER #c{position:fixed;bottom:0}
       addBuildingCollider(hx, -690, 80, 50, 14);
     }
     buildAirportExpansion(world, asph);
+    buildTaxiRank(world,-240,RUNWAY_Z+80,'Mainland airport','mainland');
+    buildTaxiRank(world,0,-380,'Mainland airport','mainland');
     const savedGear=gearMeshes;
     for(const gate of stands){
       if(gate.id===game.gate || !['A1','A3','B2'].includes(gate.id))continue;
@@ -2861,6 +2863,72 @@ body.insideER #c{position:fixed;bottom:0}
     gearMeshes=savedGear;
   }
   // International wings, cargo sheds, fuel farm, extra parked jets and a windsock beyond the original terminals.
+  // ---------- taxis: a yellow cab rank outside each airport; walk up, press E and pick a destination ----------
+  let taxiBusy=false;
+  function buildTaxi(W,x,z,h){
+    const root=new BABYLON.TransformNode('taxi',scene);root.parent=W;root.position.set(x,0,z);root.rotation.y=h;
+    const yel=mat('#ffc21a',.45),dark=mat('#1f2933',.1),glass=mat('#7dd3fc',.5);
+    part('taxi body',1.9,.75,4.3,0,.78,0,yel,root);
+    part('taxi cabin',1.7,.62,2.3,0,1.45,-.2,yel,root);
+    part('taxi windows',1.74,.38,2.1,0,1.5,-.2,glass,root);
+    part('taxi bumper',1.96,.22,4.4,0,.5,0,dark,root);
+    part('taxi checker',1.92,.1,4.32,0,.9,0,dark,root);
+    part('taxi sign',.8,.26,.36,0,1.88,-.2,emissiveMat('#fff3b0'),root);
+    for(const sx of [-1,1])for(const sz of [-1,1])part('taxi wheel',.28,.7,.7,sx*.98,.38,sz*1.4,dark,root);
+    for(const sx of [-.6,.6])part('taxi lamp',.34,.2,.06,sx,.86,2.17,emissiveMat('#fffbe0'),root);
+    return root;
+  }
+  function buildTaxiRank(W,x,z,name,kind){
+    for(let i=0;i<3;i++)buildTaxi(W,x+12,z-6+i*6.5,Math.PI/2);
+    for(let i=0;i<3;i++)part('rank line',.25,.03,5.2,x+8.4,.5,z-6+i*6.5,mat('#f8fafc',0),W);
+    part('taxi post',.3,4.2,.3,x+6,2.1,z+10,mat('#475569',.1),W);
+    const board=part('taxi board',4.6,1.1,.2,x+6,4.4,z+10,mat('#ffc21a',.2),W);
+    marquee(W,'TAXI',x+6,4.4,z+9.8,4.2,.9,'#111827',true);
+    addCollider(x+6,z+10,.6,.6,5,0);
+    places.push({x:x+10,z:z+2,r:15,label:'Taxi rank',walkerOnly:true,open:sp=>openTaxi(sp,kind,name)});
+  }
+  function taxiDestinations(kind){
+    const D=[];
+    if(kind==='mainland'){
+      D.push({label:'Downtown · city centre',x:144,z:0,h:Math.PI/2});
+      if(typeof district!=='undefined')D.push({label:'Blocktown · shops and stadium',x:district.cx-60,z:34,h:Math.PI/2});
+      const hb=archipelago.stops.find(t=>t.id==='harbour');if(hb)D.push({label:'Ferry terminal · harbour',x:hb.x,z:hb.z+10,h:hb.h});
+      D.push({label:'Airport · main terminal',x:0,z:-380,h:0});
+      D.push({label:'Airport · arrivals gate',x:-240,z:RUNWAY_Z+80,h:0});
+    }else{
+      const sp=id=>isle?.spots.find(t=>t.id===id);
+      for(const [id,label] of [['lobby','Grand Palm Hotel'],['pool','Palm Bay Pool'],['beachclub','Beach Club'],['spa','Palm Spa'],['market','Resort Market']]){
+        const t=sp(id);if(t)D.push({label,x:t.x,z:t.z,h:0});
+      }
+      D.push({label:'Airport · resort terminal',x:-150,z:resort.lakeZ+35,h:0});
+    }
+    return D;
+  }
+  function openTaxi(spot,kind,name){
+    const here=Math.hypot(spot.x,spot.z);
+    const dests=taxiDestinations(kind).filter(d=>Math.hypot(d.x-player.x,d.z-player.z)>60);
+    showSpotPanel(spot,'Taxi · '+name,'Free blocky taxi. Where to?',dests.map(d=>({label:d.label,run:()=>taxiTo(d)})));
+  }
+  function taxiTo(d){
+    hideFeaturePanel();if(isle)isle.open=null;
+    if(taxiBusy)return;taxiBusy=true;
+    let el=document.getElementById('taxiFade');
+    if(!el){
+      el=document.createElement('div');el.id='taxiFade';
+      el.style.cssText='position:fixed;inset:0;z-index:50;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;background:linear-gradient(#1f2937,#b45309);color:#fff7d6;font:700 26px system-ui;opacity:0;pointer-events:none;transition:opacity .35s';
+      document.body.appendChild(el);
+    }
+    el.innerHTML='<div style="font-size:54px">🚕</div><div>Taking you to '+d.label+'…</div><div style="font:500 15px system-ui;opacity:.8">Free taxi · buckle up</div>';
+    el.style.opacity='1';
+    hudStatus('Taxi · heading to '+d.label);
+    setTimeout(()=>{
+      player.x=d.x;player.z=d.z;player.h=d.h||0;player.speed=0;
+      cam.position.set(player.x,2.1,player.z);
+      hudStatus('Taxi · arrived at '+d.label);
+      awardExplorerPoints(3,'Took a taxi');
+      el.style.opacity='0';taxiBusy=false;
+    },2600);
+  }
   function buildAirportExpansion(W, asph){
     const glass=mat('#38708b',0.8),shell=mat('#ccd8e3',0.32),steel=mat('#38536a',0.5),accent=[emissiveMat('#37dcd6'),emissiveMat('#ffab42')];
     const saved=gearMeshes;
@@ -3016,6 +3084,7 @@ body.insideER #c{position:fixed;bottom:0}
     for (const z of [-300,-150,150,300]) part('runwayLight',1.2,0.12,1.2,95,0.58,cz+z,emissiveMat('#fef3a6'),world);
     box('islandAirportTerminal',48,12,26,-150,6,cz,facadeMat('#dce9f2',48,12),world);
     buildIslandAirportExpansion(world,cz);
+    buildTaxiRank(world,-150,cz+35,'Palm Bay resort airport','island');
 
     for (const [x,z] of [[-420,cz+220],[420,cz+220],[-420,cz-220],[420,cz-220]]) {
       box('resortHotel',42,18,24,x,9,z,facadeMat('#dce8f1',42,18),world);
@@ -5005,7 +5074,7 @@ body.insideER #c{position:fixed;bottom:0}
       room.light.dispose();room.light2?.dispose();room.root.dispose();room=null;
       world.setEnabled(true);applyEnv();
       player.x=out.x;player.z=out.z;player.h=out.h;player.speed=0;
-      cam.position.set(player.x,2.1,player.z);hudStatus('Airport · Outside terminal');
+      cam.position.set(player.x,2.1,player.z);hudStatus(out.text||'Airport · Outside terminal');
       return;
     }
     if(room.arcade){
@@ -5415,7 +5484,8 @@ body.insideER #c{position:fixed;bottom:0}
       (Math.abs(x-bx)<1.5&&z>=HZ-.7&&z<cz0+.9+.1)||
       (x>L0+.6&&x<L1-.6&&z>cz0+1.4&&z<cz0+4.6)||
       (Math.abs(x-bx)<1.2&&z>cz0&&z<cz0+1.6);
-    room.inCabin=()=>player.z>cz0+1.2;
+    room.inCabin=()=>!room.landed&&player.z>cz0+1.2;
+    room.bridgeX=bx;
     const hallWalk=room.walkable;
     room.walkable=(x,z)=>room.flight?(x>L0+.6&&x<L1-.6&&z>cz0+1.4&&z<cz0+4.6):hallWalk(x,z);
     room.cabinMinZ=cz0+1.6;
@@ -5494,9 +5564,13 @@ body.insideER #c{position:fixed;bottom:0}
   function arriveFlight(){
     if(!room?.airport||!room.flight)return;
     const a=room.arrive;
-    room.outside={x:a.x,z:a.z,h:a.h};
-    leaveHouse();
-    hudStatus(a.text);
+    room.endOutsideView?.();
+    room.flight=null;room.landed=true;
+    room.outside={x:a.x,z:a.z,h:a.h,text:a.text+' · taxis wait at the rank'};
+    const bx=room.bridgeX||20;
+    player.x=bx;player.z=8;player.h=Math.PI;player.speed=0;
+    cam.position.set(player.x,-178.38,player.z);
+    hudStatus(a.text+' · walk to the green EXIT, taxis wait outside');
     awardExplorerPoints(10,'Frequent flyer');
   }
   // ---------- generic interiors: doors that swing open, spots to use, multi-level floors ----------
