@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Block Stack</title>
+<style>
+html,body{height:100%;margin:0;background:#0a0c1c;color:#e8ebff;font-family:system-ui,Arial,sans-serif;overflow:hidden}
+body{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;-webkit-user-select:none;user-select:none}
+canvas{max-width:96vw;max-height:calc(100vh - 56px);border-radius:10px;background:#050714;box-shadow:0 0 0 2px #facc15,0 0 30px #facc1555;touch-action:none}
+#hud{font:700 15px ui-monospace,monospace;color:#facc15;letter-spacing:.04em}
+</style></head><body>
+<div id="hud"></div>
+<canvas id="c" width="360" height="520"></canvas>
+<script>
+(()=>{'use strict';
+const $=id=>document.getElementById(id),hud=$('hud');
+const best=(k,v)=>{try{if(v!==undefined&&v>(+localStorage.getItem(k)||0))localStorage.setItem(k,v);return +localStorage.getItem(k)||0}catch{return 0}};
+
+const c=$('c'),g=c.getContext('2d');
+let tower=[{x:80,w:200}],cur,dir,speed,score=0,state='ready',cam=0;
+function reset(){tower=[{x:80,w:200}];score=0;speed=130;cam=0;spawn();state='play'}
+function spawn(){const top=tower[tower.length-1];cur={x:0,w:top.w};dir=1}
+function drop(){
+  if(state!=='play'){reset();return}
+  const top=tower[tower.length-1],left=Math.max(cur.x,top.x),right=Math.min(cur.x+cur.w,top.x+top.w),w=right-left;
+  if(w<=2){state='over';best('stack',score);return}
+  tower.push({x:left,w});score++;speed=Math.min(330,speed+6);spawn();cur.w=w;
+}
+function col(i){return 'hsl('+((i*18)%360)+',80%,58%)'}
+function draw(){
+  g.fillStyle='#050714';g.fillRect(0,0,360,520);
+  const base=470+cam;
+  tower.forEach((b,i)=>{g.fillStyle=col(i);g.fillRect(b.x,base-i*22-22,b.w,22)});
+  if(state==='play'){g.fillStyle=col(tower.length);g.fillRect(cur.x,base-tower.length*22-22,cur.w,22)}
+  hud.textContent='HEIGHT '+score+'   BEST '+best('stack')+'   · click / Space to drop';
+  if(state!=='play'){g.fillStyle='#000a';g.fillRect(0,0,360,520);g.fillStyle='#fff';g.textAlign='center';g.font='700 28px system-ui';
+    g.fillText(state==='over'?'Tower: '+score:'BLOCK STACK',180,240);g.font='16px system-ui';g.fillText('Click or press Space',180,272)}
+}
+let last=0;function loop(t){requestAnimationFrame(loop);const dt=Math.min(.05,(t-last)/1000);last=t;
+  if(state==='play'){cur.x+=dir*speed*dt;if(cur.x+cur.w>360){cur.x=360-cur.w;dir=-1}if(cur.x<0){cur.x=0;dir=1}
+    const want=Math.max(0,(tower.length-12)*22);cam+=(want-cam)*Math.min(1,dt*4)}draw()}
+addEventListener('keydown',e=>{if(e.code==='Space'){e.preventDefault();drop()}});
+c.addEventListener('pointerdown',drop);
+requestAnimationFrame(t=>{last=t;loop(t)});
+
+})();
+</script></body></html>

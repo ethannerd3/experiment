@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Blocky Snake</title>
+<style>
+html,body{height:100%;margin:0;background:#0a0c1c;color:#e8ebff;font-family:system-ui,Arial,sans-serif;overflow:hidden}
+body{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;-webkit-user-select:none;user-select:none}
+canvas{max-width:96vw;max-height:calc(100vh - 56px);border-radius:10px;background:#050714;box-shadow:0 0 0 2px #4ade80,0 0 30px #4ade8055;touch-action:none}
+#hud{font:700 15px ui-monospace,monospace;color:#4ade80;letter-spacing:.04em}
+</style></head><body>
+<div id="hud"></div>
+<canvas id="c" width="480" height="480"></canvas>
+<script>
+(()=>{'use strict';
+const $=id=>document.getElementById(id),hud=$('hud');
+const best=(k,v)=>{try{if(v!==undefined&&v>(+localStorage.getItem(k)||0))localStorage.setItem(k,v);return +localStorage.getItem(k)||0}catch{return 0}};
+
+const c=$('c'),g=c.getContext('2d'),N=20,S=24;
+let snake,dir,next,apple,score,speed,acc,last,state='ready';
+function reset(){snake=[{x:10,y:10},{x:9,y:10},{x:8,y:10}];dir=next={x:1,y:0};score=0;speed=8;acc=0;place();state='play'}
+function place(){do{apple={x:Math.floor(Math.random()*N),y:Math.floor(Math.random()*N)}}while(snake.some(s=>s.x===apple.x&&s.y===apple.y))}
+function step(){
+  dir=next;const h={x:snake[0].x+dir.x,y:snake[0].y+dir.y};
+  if(h.x<0||h.y<0||h.x>=N||h.y>=N||snake.some(s=>s.x===h.x&&s.y===h.y)){state='over';best('snake',score);return}
+  snake.unshift(h);
+  if(h.x===apple.x&&h.y===apple.y){score++;speed=Math.min(18,8+score*.45);place()}else snake.pop();
+}
+function draw(){
+  g.fillStyle='#050714';g.fillRect(0,0,480,480);
+  g.strokeStyle='#10152e';g.lineWidth=1;for(let i=0;i<=N;i++){g.beginPath();g.moveTo(i*S,0);g.lineTo(i*S,480);g.moveTo(0,i*S);g.lineTo(480,i*S);g.stroke()}
+  if(snake){g.fillStyle='#ef4444';g.fillRect(apple.x*S+3,apple.y*S+3,S-6,S-6);
+    snake.forEach((s,i)=>{g.fillStyle=i?'#22c55e':'#86efac';g.fillRect(s.x*S+1,s.y*S+1,S-2,S-2)})}
+  hud.textContent='SCORE '+(score||0)+'   BEST '+best('snake');
+  if(state!=='play'){g.fillStyle='#000a';g.fillRect(0,0,480,480);g.fillStyle='#fff';g.textAlign='center';g.font='700 28px system-ui';
+    g.fillText(state==='over'?'Game over · '+score:'BLOCKY SNAKE',240,215);g.font='16px system-ui';g.fillText('Arrow keys / WASD or swipe · press any key',240,250)}
+}
+function loop(t){requestAnimationFrame(loop);if(state==='play'){acc+=(t-last)/1000*speed;while(acc>=1){acc--;step()}}last=t;draw()}
+const dirs={ArrowUp:[0,-1],KeyW:[0,-1],ArrowDown:[0,1],KeyS:[0,1],ArrowLeft:[-1,0],KeyA:[-1,0],ArrowRight:[1,0],KeyD:[1,0]};
+function turn(dx,dy){if(state!=='play'){reset();return}if(dx!==-dir.x||dy!==-dir.y)next={x:dx,y:dy}}
+addEventListener('keydown',e=>{const d=dirs[e.code];if(d){e.preventDefault();turn(d[0],d[1])}else if(state!=='play'&&(e.code==='Space'||e.code==='Enter'))reset()});
+let sx,sy;c.addEventListener('pointerdown',e=>{sx=e.clientX;sy=e.clientY;if(state!=='play')reset()});
+c.addEventListener('pointerup',e=>{const dx=e.clientX-sx,dy=e.clientY-sy;if(Math.max(Math.abs(dx),Math.abs(dy))<20)return;Math.abs(dx)>Math.abs(dy)?turn(Math.sign(dx),0):turn(0,Math.sign(dy))});
+requestAnimationFrame(t=>{last=t;loop(t)});
+
+})();
+</script></body></html>

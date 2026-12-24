@@ -73,7 +73,7 @@ press **E** to use it: swim laps, order food, light the lighthouse beacon,
 launch fireworks, wait for sunset or night and more. Most actions award
 Explorer Points. Pedestrians can't wade into deep water, so take the free
 passenger ferry from any pier (Mainland Harbour, both resort docks and the
-islets) or drive, boat or fly across. **Resort Mini-Game** starts a shell
+islets) or drive, boat or fly across. The **Resort Market** at Palm Bay offers a shell
 hunt for eight glowing shells scattered over the islands.
 
 ## Resus Bay 2

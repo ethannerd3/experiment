@@ -125,7 +125,6 @@ label.chk{display:flex;gap:8px;align-items:center;margin-top:10px;font-size:13px
   #bar .keys{width:100%;margin:0;border-left:0;border-top:1px solid var(--line)}
   #bar{gap:5px;padding:6px}
   #bar button{padding:8px 10px;font-size:12px}
-  #bar #btnProp{display:none}
 }
 @media(max-width:430px){
   .opts,.opts.three,.opts.four,.opts.veh{grid-template-columns:1fr}
@@ -145,7 +144,7 @@ label.chk{display:flex;gap:8px;align-items:center;margin-top:10px;font-size:13px
 #deckNotice{margin:15px auto 0;width:max-content;max-width:88%;border:2px solid #425567;background:#0b1720;color:#7affce;padding:8px 20px;border-radius:0 0 9px 9px;font:600 14px monospace;text-align:center}
 #dashboard{position:absolute;bottom:0;width:100%;background:linear-gradient(#3d4d5b,#18232f 14%,#0e1823 75%);border-top:7px solid #0a1219;padding:8px 0 76px;clip-path:polygon(0 15%,16% 0,84% 0,100% 15%,100% 100%,0 100%)}
 #gauges{width:min(86vw,115vh,1190px);height:auto;display:block;margin:auto}
-body.pilot #hud,body.pilot #keysHelp,body.pilot #btnProp{display:none}
+body.pilot #hud,body.pilot #keysHelp{display:none}
 body.pilot #bar{bottom:6px;left:50%;right:auto;transform:translateX(-50%);width:max-content;max-width:96%;justify-content:center}
 @media(max-width:780px),(max-height:530px){
   body.pilot #bar button{padding:5px;font-size:11px}
@@ -254,7 +253,6 @@ body.insideER #c{position:fixed;bottom:0}
   <button data-feature="transit">Transit Map</button>
   <button data-feature="customize">Vehicle Style</button>
   <button data-feature="pets">Pet Care</button>
-  <button data-feature="resort">Resort Mini-Game</button>
   <button id="moveCam" hidden>Move camera · M</button>
   <button id="resetCam" hidden title="Reset camera · 0">Recenter</button>
   <button id="findArcade" hidden>Find Arcade</button>
@@ -264,7 +262,6 @@ body.insideER #c{position:fixed;bottom:0}
   <button id="btnDeck" hidden>Cockpit · X</button>
   <button id="btnPush" hidden>Pushback · P</button>
   <button id="btnLights" style="display:none">Landing lights: Off</button>
-  <button id="btnProp">Drop OBJ prop</button>
   <span class="keys" id="keysHelp">Drive: WASD / arrows · Space handbrake · C camera · R reset · T time · Y weather · Esc menu</span>
 </div>
 
@@ -3091,7 +3088,8 @@ body.insideER #c{position:fixed;bottom:0}
         A('Serve!', () => { if (Math.random() < 0.5) perk('ace', 15, 'Ace!'); else hudStatus('Out by a hair · try again'); })]),
       market: s => openSpotPanel(s, 'Resort Market', 'Fresh fruit, sunscreen and the island\'s best ice cream.', [
         A('Fresh coconut (+5)', () => perk('coconut', 5, 'Fresh coconut')),
-        A('Ice cream (+5)', () => perk('icecream', 5, 'Ice cream'))]),
+        A('Ice cream (+5)', () => perk('icecream', 5, 'Ice cream')),
+        A('Shell hunt', () => showResortMinigame())]),
       lighthouse: s => openSpotPanel(s, 'Sunset Cay Lighthouse', 'The keeper left a note: "Light the beacon at dusk for the ferries."', [
         A('Light the beacon (+15)', () => { isle.lit = true; perk('beacon', 15, 'Beacon lit'); }),
         A('Ring the bell (+5)', () => perk('bell', 5, 'The bell rings across the water'))]),
@@ -4392,44 +4390,96 @@ body.insideER #c{position:fixed;bottom:0}
   $('findArcade').onclick=()=>{
     if(arcadeAccess()?.ready)visitArcade();else guideArcade=!guideArcade;
   };
+  // Where each cabinet stands inside the hall. f = yaw; 0 faces -z (towards the entrance), PI/2 faces -x, -PI/2 faces +x.
+  const ARCADE_HALL={w:40,d:30,h:6.6};
+  const ARCADE_SLOTS=(()=>{
+    const slots=[];
+    const set=(i,x,z,f,huge=false)=>{slots[i]={x,z,f,huge};};
+    set(10,0,12.9,0,true);
+    [[0,-14],[1,-9],[2,9],[3,14]].forEach(([i,x])=>set(i,x,13.7,0));
+    [[4,-8],[5,-3],[6,3],[7,8]].forEach(([i,z])=>set(i,-18.7,z,-Math.PI/2));
+    [[8,-8],[9,-3],[11,3],[12,8]].forEach(([i,z])=>set(i,18.7,z,Math.PI/2));
+    set(13,-3.6,-1.7,0);set(14,3.6,-1.7,0);set(15,-3.6,1.7,Math.PI);set(16,3.6,1.7,Math.PI);
+    return slots;
+  })();
   function visitArcade(){
     if(game.paused||!arcadeAccess()?.ready)return;
+    const {w:HW,d:HD,h:HH}=ARCADE_HALL;
     const root=new BABYLON.TransformNode('Arcade hall',scene);
     root.position.y=-60;
-    const light=new BABYLON.PointLight('Neon',new V3(0,-56,0),scene);
-    light.diffuse=C3(.58,.64,1);light.intensity=1.6;light.range=20;
-    room={arcade:true,root,light,selected:-1};
+    const light=new BABYLON.PointLight('Neon',new V3(0,-55.6,-4),scene);
+    light.diffuse=C3(.78,.8,1);light.intensity=1.5;light.range=90;
+    const light2=new BABYLON.PointLight('Neon back',new V3(0,-55.6,9),scene);
+    light2.diffuse=C3(1,.7,.95);light2.intensity=1.1;light2.range=60;
+    room={arcade:true,root,light,light2,selected:-1,cabPos:ARCADE_SLOTS,pillars:[]};
     world.setEnabled(false);rain.stop();disconnect();centerView();
-    car.v=car.lat=0;player.speed=player.x=player.h=0;player.z=-3.7;
-    const block=(w,h,d,x,y,z,color,lit=false)=>part('Arcade',w,h,d,x,y,z,lit?emissiveMat(color):mat(color,.4),root);
-    block(18,.2,12,0,-.1,0,'#1e183a');block(18,.2,12,0,5,0,'#100d26');
-    for(let i=-8;i<=8;i++)block(.018,.01,12,i,.01,0,'#574085',true);
-    for(let i=-5;i<=5;i++)block(18,.01,.018,0,.01,i,'#574085',true);
-    for(const side of [-1,1]){
-      block(.2,5,12,9*side,2.5,0,'#16152f');
-      block(18,5,.2,0,2.5,6*side,'#191735');
-      for(const h of [.25,3.5,4.3])block(.06,.06,12,8.87*side,h,0,'#f152bf',true);
-      block(18,.06,.06,0,.25,5.87*side,'#52c9ff',true);
-      block(.14,3,.12,1.6*side,1.5,-5.8,'#38d7e5',true);
+    car.v=car.lat=0;player.speed=0;player.x=0;player.z=-12.4;player.h=0;
+    const block=(w,h,d,x,y,z,color,lit=false,parent=root)=>part('Arcade',w,h,d,x,y,z,lit?emissiveMat(color):mat(color,.35),parent);
+    // floor: dark carpet with a neon grid and a lit runway down the middle
+    block(HW,.2,HD,0,-.1,0,'#17122e');
+    for(let x=-HW/2+2;x<HW/2;x+=4)for(let z=-HD/2+2;z<HD/2;z+=4)if(((x+z)/4)%2===0)block(4,.02,4,x,.01,z,'#201a43');
+    for(let x=-HW/2;x<=HW/2;x+=4)block(.04,.012,HD,x,.022,0,'#4b3a93',true);
+    for(let z=-HD/2;z<=HD/2;z+=4)block(HW,.012,.04,0,.022,z,'#4b3a93',true);
+    block(2.2,.016,HD-1,0,.03,0,'#ff4fb9',true);block(1.9,.02,HD-1.2,0,.032,0,'#241a4e');
+    // ceiling with long light strips
+    block(HW,.2,HD,0,HH+.1,0,'#0d0b22');
+    for(const x of [-15,-7.5,0,7.5,15])block(.5,.06,HD-3,x,HH-.02,0,x%2?'#7dd3fc':'#f9a8d4',true);
+    for(const z of [-10,0,10])block(HW-4,.06,.4,0,HH-.04,z,'#c4b5fd',true);
+    // walls with neon trim
+    const wallColor='#14122f';
+    block(.3,HH,HD,-HW/2,HH/2,0,wallColor);block(.3,HH,HD,HW/2,HH/2,0,wallColor);
+    block(HW,HH,.3,0,HH/2,HD/2,wallColor);
+    block(HW/2-2.2,HH,.3,-(HW/4+1.1),HH/2,-HD/2,wallColor);block(HW/2-2.2,HH,.3,HW/4+1.1,HH/2,-HD/2,wallColor);
+    block(4.4,HH-3.4,.3,0,3.4+(HH-3.4)/2,-HD/2,wallColor);
+    [[-HW/2+.2,0,.1,HD],[HW/2-.2,0,.1,HD]].forEach(([x])=>{for(const [y,c] of [[.3,'#38bdf8'],[2.9,'#f472b6'],[HH-.4,'#a78bfa']])block(.08,.1,HD-.6,x,y,0,c,true)});
+    for(const [y,c] of [[.3,'#38bdf8'],[2.9,'#f472b6'],[HH-.4,'#a78bfa']])block(HW-.6,.1,.08,0,y,HD/2-.2,c,true);
+    // exit doorway, framed in light
+    for(const x of [-2.2,2.2])block(.18,3.4,.4,x,1.7,-HD/2+.1,'#6ee7b7',true);
+    block(4.6,.18,.4,0,3.45,-HD/2+.1,'#6ee7b7',true);
+    marquee(root,'EXIT TO CITY',0,4.2,-HD/2+.22,5.2,1,'#84fdeb',true);
+    // hall signs
+    marquee(root,'ARCADE  /  '+cabinets.length+' GAMES',0,5.2,HD/2-.2,12,2.2,'#ff75cd');
+    marquee(root,'ARCADE',-HW/2+.2,4.8,0,6,1.1,'#64fbff').rotation.y=-Math.PI/2;
+    marquee(root,'ARCADE',HW/2-.2,4.8,0,6,1.1,'#64fbff').rotation.y=Math.PI/2;
+    // pillars wrapped in neon rings
+    for(const [x,z] of [[-11,-8],[11,-8],[-11,8],[11,8]]){
+      block(1,HH,1,x,HH/2,z,'#1b1840');
+      for(const y of [.6,2.4,4.2,HH-.6])block(1.18,.1,1.18,x,y,z,y>4?'#f472b6':'#38bdf8',true);
+      room.pillars.push({x,z,r:1.1});
     }
-    marquee(root,'ARCADE  /  11 GAMES',0,3.95,5.8,8,1.1,'#ff75cd');
-    marquee(root,'EXIT TO CITY',0,3.3,-5.8,4,.8,'#84fdeb',true);
+    // prize counter, claw machines and a lounge corner by the entrance
+    block(6,1.1,1.6,15.5,.55,-13.2,'#3b2a68');block(6.2,.1,1.8,15.5,1.15,-13.2,'#ff75cd',true);
+    for(let i=0;i<8;i++)block(.5,.5,.5,13.2+i*.65,1.45,-13.2,['#f87171','#fbbf24','#34d399','#60a5fa'][i%4]);
+    marquee(root,'PRIZES',15.5,2.9,-14.6,4.2,.9,'#fbbf24',true);
+    room.pillars.push({x:15.5,z:-13.2,r:3.2});
+    for(const [x,c] of [[-17,'#f97316'],[-14.4,'#22d3ee'],[-11.8,'#a3e635']]){
+      block(1.6,2.7,1.6,x,1.35,-13.4,'#201a43');block(1.4,1.5,1.4,x,1.95,-13.4,c,true);block(1.55,.12,1.55,x,2.75,-13.4,c,true);
+      room.pillars.push({x,z:-13.4,r:1.2});
+    }
+    for(const x of [-6.5,6.5]){
+      block(2.8,.5,1,x,.28,-11.2,'#312e81');block(2.8,.7,.25,x,.75,-11.65,'#312e81');
+      room.pillars.push({x,z:-11.2,r:1.5});
+    }
+    // cabinets
+    const cabinetInfo=[];
     cabinets.forEach(([title,color],i)=>{
-      const huge=i===10;
-      const x=huge?0:(i%5-2)*3.1;
-      const z=huge?-1.8:(i<5?4.6:1.8);
+      const slot=ARCADE_SLOTS[i];if(!slot)return;
+      const huge=slot.huge,node=new BABYLON.TransformNode('cabinet '+i,scene);
+      node.parent=root;node.position.set(slot.x,0,slot.z);node.rotation.y=slot.f;
+      const cb=(bw,bh,bd,x,y,z,col,lit=false)=>block(bw,bh,bd,x,y,z,col,lit,node);
       const width=huge?5.8:2.3,height=huge?4.1:2.9,depth=huge?2.1:1.65;
-      const base=root.getChildren().length;
-      block(width,height,depth,x,height/2,z,'#11152b');
-      block(width+.15,.18,.68,x,1,z-depth/1.7,'#31314c');
-      block(width,.54,depth+0.3,x,height-.25,z-.15,'#22244c');
-      for(const side of [-1,1])block(.065,height-.1,.09,x+side*(width/2+.01),height/2,z-depth/2+.23,color,true);
-      block(.1,.32,.1,x-.65,1.21,z-depth/1.4,'#a2aac9');
-      block(.21,.18,.21,x-.65,1.4,z-depth/1.4,color,true);
-      for(let j=0;j<3;j++)block(.16,.09,.16,x+.24+j*.26,1.12,z-depth/1.43,j===1?'#fffafa':color,true);
-      marquee(root,title,x,height-.55,z-depth/1.52,huge?5.4:2.34,huge?1:.54,color);
-      marquee(root,(i+1<10?'0':'')+(i+1)+' / PLAY',x,1.94,z-depth/1.42,huge?3.5:2,1.24,color);
-      for(const part of root.getChildren().slice(base))part.metadata={cabinet:i};
+      cb(width,height,depth,0,height/2,0,'#11152b');
+      cb(width+.15,.18,.68,0,1,-depth/1.7,'#31314c');
+      cb(width,.54,depth+.3,0,height-.25,-.15,'#22244c');
+      for(const side of [-1,1])cb(.065,height-.1,.09,side*(width/2+.01),height/2,-depth/2+.23,color,true);
+      cb(.1,.32,.1,-.65,1.21,-depth/1.4,'#a2aac9');
+      cb(.21,.18,.21,-.65,1.4,-depth/1.4,color,true);
+      for(let j=0;j<3;j++)cb(.16,.09,.16,.24+j*.26,1.12,-depth/1.43,j===1?'#fffafa':color,true);
+      cb(width*.9,.04,.5,0,.05,-depth/2-.5,color,true); // glowing floor pad where you stand
+      marquee(node,title,0,height-.55,-depth/1.52,huge?5.4:2.34,huge?1:.54,color);
+      marquee(node,(i+1<10?'0':'')+(i+1)+' / PLAY',0,1.94,-depth/1.42,huge?3.5:2,1.24,color);
+      node.getChildren().forEach(m=>{m.metadata={cabinet:i};});
+      cabinetInfo[i]=node;
     });
     document.body.classList.add('insideArcade');
     $('arcadeHelp').hidden=false;
@@ -4455,21 +4505,33 @@ body.insideER #c{position:fixed;bottom:0}
   });
   function walkArcade(dt){
     if($('cabinet').open)return;
+    const {w:HW,d:HD}=ARCADE_HALL;
     player.h+=steering()*2.25*dt;
-    const f=throttle()*dt*4,side=(Number(!!held.KeyX)-Number(!!held.KeyZ))*dt*4;
-    player.x=clamp(player.x+Math.sin(player.h)*f+Math.cos(player.h)*side,-8.25,8.25);
-    player.z=clamp(player.z+Math.cos(player.h)*f-Math.sin(player.h)*side,-5.25,2.35);
-    if(player.z<=-5.1&&Math.abs(player.x)<1.6)return leaveHouse();
+    const f=throttle()*dt*4.6,side=(Number(!!held.KeyX)-Number(!!held.KeyZ))*dt*4.6;
+    player.x=clamp(player.x+Math.sin(player.h)*f+Math.cos(player.h)*side,-HW/2+.7,HW/2-.7);
+    player.z=clamp(player.z+Math.cos(player.h)*f-Math.sin(player.h)*side,-HD/2+.35,HD/2-.9);
+    if(player.z<=-HD/2+.55&&Math.abs(player.x)<2.2)return leaveHouse();
+    // keep clear of cabinets, pillars and furniture
+    const solids=[];
+    room.cabPos.forEach(c=>{if(c)solids.push({x:c.x,z:c.z,r:c.huge?3.1:1.15});});
+    for(const p of room.pillars)solids.push(p);
+    for(const o of solids){
+      const dx=player.x-o.x,dz=player.z-o.z,d=Math.hypot(dx,dz),min=o.r+.35;
+      if(d<min&&d>.001){player.x=o.x+dx/d*min;player.z=o.z+dz/d*min;}
+    }
+    player.x=clamp(player.x,-HW/2+.7,HW/2-.7);player.z=clamp(player.z,-HD/2+.35,HD/2-.9);
     cam.position.set(player.x,-58.32,player.z);
     cam.rotation.set(.02,player.h,0);cam.fov=1.12;
-    let selected=-1,closest=3.1;
-    cabinets.forEach((_,i)=>{
-      const cabinetZ=i===10?-1.8:(i<5?4.6:1.8);
-      const dx=(i===10?0:(i%5-2)*3.1)-player.x,dz=cabinetZ-player.z,d=Math.hypot(dx,dz);
-      if(d<closest && (dx*Math.sin(player.h)+dz*Math.cos(player.h))/d>.6){selected=i;closest=d;}
+    let selected=-1,closest=3.6;
+    room.cabPos.forEach((c,i)=>{
+      if(!c)return;
+      // stand point in front of the screen, along the cabinet's facing direction
+      const reach=c.huge?3.2:1.9,px=c.x-Math.sin(c.f)*reach,pz=c.z-Math.cos(c.f)*reach;
+      const dx=c.x-player.x,dz=c.z-player.z,d=Math.hypot(dx,dz),stand=Math.hypot(px-player.x,pz-player.z);
+      if(stand<closest+(c.huge?1.6:0)&&(dx*Math.sin(player.h)+dz*Math.cos(player.h))/Math.max(d,.01)>.55&&stand<closest+(c.huge?1.6:0)){selected=i;closest=stand;}
     });
     room.selected=selected;
-    $('arcPrompt').textContent=selected<0?'Click a cabinet or press 1–9, 0 for 10, Q for 11':'E · Play '+cabinets[selected][0];
+    $('arcPrompt').textContent=selected<0?'Walk up to a cabinet and press E, or click one · 1–9, 0, Q jump to games 1–11':'E · Play '+cabinets[selected][0];
   }
 
   let streetDoor=null,streetPose=null,streetTime=0;
@@ -4637,7 +4699,7 @@ body.insideER #c{position:fixed;bottom:0}
       return;
     }
     if(room.arcade){
-      room.light.dispose();room.root.dispose();room=null;
+      room.light.dispose();room.light2?.dispose();room.root.dispose();room=null;
       document.body.classList.remove('insideArcade');
       $('arcadeHelp').hidden=true;
       world.setEnabled(true);applyEnv();
@@ -5741,24 +5803,6 @@ body.insideER #c{position:fixed;bottom:0}
     $('btnLights').style.display = isPlaneVehicle() ? 'inline-block' : 'none';
     $('btnLights').textContent = 'Landing lights: ' + (plane.lights ? 'On' : 'Off');
   }
-  async function dropProp() {
-    if (!game.running) { hudStatus('Start a game first.'); return; }
-    if (!game.carSource) { hudStatus('Choose an OBJ file or URL in the menu first.'); return; }
-    if (props.length >= 40) { hudStatus('Prop limit reached.'); return; }
-    try {
-      const r = await importOBJ(game.carSource, 3.2, false);
-      const px = car.x + Math.sin(car.h) * 9, pz = car.z + Math.cos(car.h) * 9;
-      r.node.parent = world;
-      r.node.position.x += px;
-      r.node.position.z += pz;
-      addCollider(px, pz, Math.max(r.w, r.d), Math.max(r.w, r.d), r.h);
-      props.push(r.node);
-      hudStatus('Dropped an OBJ prop ahead of the vehicle.');
-    } catch (e) {
-      hudStatus('OBJ failed to load: ' + e.message);
-    }
-  }
-
   // ---------- menu wiring ----------
   heliColors.forEach(([name,base,band,edge],i)=>{
     const b=document.createElement('button');
@@ -5796,7 +5840,7 @@ body.insideER #c{position:fixed;bottom:0}
     });
   });
   document.querySelectorAll('[data-feature]').forEach(button=>button.addEventListener('click',()=>{
-    const features={transit:showTransitMap,customize:showVehicleCustomization,pets:showPetCare,resort:showResortMinigame};
+    const features={transit:showTransitMap,customize:showVehicleCustomization,pets:showPetCare};
     features[button.dataset.feature]?.();
   }));
   if($('explorerPoints'))$('explorerPoints').textContent='Explorer Points: '+explorerPoints;
@@ -5840,7 +5884,6 @@ body.insideER #c{position:fixed;bottom:0}
   }
   $('resume').addEventListener('click', hideMenu);
   $('btnMenu').addEventListener('click', showMenu);
-  $('btnProp').addEventListener('click', dropProp);
   $('btnTime').addEventListener('click', cycleTime);
   $('btnWeather').addEventListener('click', cycleWeather);
   $('btnDeck').addEventListener('click',toggleDeck);

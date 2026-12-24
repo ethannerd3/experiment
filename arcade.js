@@ -10,7 +10,13 @@ const cabinets=[
   ['NEON BREAKOUT','#22d3ee','Uploaded Neon Breaker game'],
   ['PURPLE CIRCLES','#c084fc','Uploaded Purple Circles game'],
   ['METRIC TOWER DEFENSE','#4ade80','Uploaded Tower Defence game'],
-  ['NEW SKY','#60a5fa','Huge flight simulator · milottc.github.io/newsky']
+  ['NEW SKY','#60a5fa','Huge flight simulator · milottc.github.io/newsky'],
+  ['HOLDOUT','#f43f5e','Top-down survival shooter · WASD to move, mouse to aim and shoot'],
+  ['BLOCKY SNAKE','#4ade80','Arrow keys, WASD or swipe · eat apples, never bite yourself'],
+  ['NEON PONG','#22d3ee','W / S, arrows or mouse · first to 7 beats the CPU'],
+  ['MEMORY MATCH','#c084fc','Click two cards to find all eight pairs'],
+  ['WHACK-A-BLOCK','#fb923c','Click the orange blocks, never the red ones · 30 seconds'],
+  ['BLOCK STACK','#facc15','Click or press Space to drop · keep the tower balanced']
 ];
 
 function cabinetSession(id){
@@ -21,7 +27,13 @@ function cabinetSession(id){
     7:{src:'neonbreaker.html',title:'Neon Breakout'},
     8:{src:'purplecircles.html',title:'Purple Circle Game'},
     9:{src:'towerdefence.html',title:'Metric Tower Defense'},
-    10:{src:'https://milottc.github.io/newsky/',title:'New Sky Flight Simulator'}
+    10:{src:'https://milottc.github.io/newsky/',title:'New Sky Flight Simulator'},
+    11:{src:'holdout.html',title:'Holdout'},
+    12:{src:'snake.html',title:'Blocky Snake'},
+    13:{src:'pong.html',title:'Neon Pong'},
+    14:{src:'memory.html',title:'Memory Match'},
+    15:{src:'whack.html',title:'Whack-a-Block'},
+    16:{src:'stack.html',title:'Block Stack'}
   };
   if(externalGames[id]){
     const panel=document.getElementById('cabinet'),screen=document.getElementById('gameScreen'),external=document.getElementById('externalCabinet'),again=document.getElementById('cabStart');
