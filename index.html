@@ -4412,7 +4412,7 @@ body.insideER #c{position:fixed;bottom:0}
     const light2=new BABYLON.PointLight('Neon back',new V3(0,-55.6,9),scene);
     light2.diffuse=C3(1,.7,.95);light2.intensity=1.1;light2.range=60;
     room={arcade:true,root,light,light2,selected:-1,cabPos:ARCADE_SLOTS,pillars:[]};
-    world.setEnabled(false);rain.stop();disconnect();centerView();
+    world.setEnabled(false);rain.stop();resetRoomLook();disconnect();centerView();
     car.v=car.lat=0;player.speed=0;player.x=0;player.z=-12.4;player.h=0;
     const block=(w,h,d,x,y,z,color,lit=false,parent=root)=>part('Arcade',w,h,d,x,y,z,lit?emissiveMat(color):mat(color,.35),parent);
     // floor: dark carpet with a neon grid and a lit runway down the middle
@@ -4499,7 +4499,7 @@ body.insideER #c{position:fixed;bottom:0}
   $('cabinet').addEventListener('cancel',()=>{$('externalCabinet').src='about:blank';$('externalFallback').style.display='none';});
   $('arcExit').onclick=()=>leaveHouse();
   canvas.addEventListener('click',e=>{
-    if(!room?.arcade||game.paused)return;
+    if(!room?.arcade||game.paused||roomLook.moved)return;
     const hit=scene.pick(e.clientX,e.clientY);
     if(hit?.pickedMesh)playGame(hit.pickedMesh.metadata?.cabinet);
   });
@@ -4520,8 +4520,9 @@ body.insideER #c{position:fixed;bottom:0}
       if(d<min&&d>.001){player.x=o.x+dx/d*min;player.z=o.z+dz/d*min;}
     }
     player.x=clamp(player.x,-HW/2+.7,HW/2-.7);player.z=clamp(player.z,-HD/2+.35,HD/2-.9);
+    if(Math.abs(throttle())>.1&&!roomLook.drag){roomLook.yaw*=.9;roomLook.pitch*=.9;}
     cam.position.set(player.x,-58.32,player.z);
-    cam.rotation.set(.02,player.h,0);cam.fov=1.12;
+    cam.rotation.set(.02-roomLook.pitch,player.h+roomLook.yaw,0);cam.fov=Math.min(1.5,roomLook.fov*1.18);
     let selected=-1,closest=3.6;
     room.cabPos.forEach((c,i)=>{
       if(!c)return;
@@ -4532,6 +4533,39 @@ body.insideER #c{position:fixed;bottom:0}
     });
     room.selected=selected;
     $('arcPrompt').textContent=selected<0?'Walk up to a cabinet and press E, or click one · 1–9, 0, Q jump to games 1–11':'E · Play '+cabinets[selected][0];
+  }
+
+  // ---------- interior camera: drag to look around, wheel to zoom ----------
+  const roomLook={yaw:0,pitch:0,fov:.95,drag:null,moved:false};
+  function resetRoomLook(){roomLook.yaw=roomLook.pitch=0;roomLook.fov=.95;roomLook.drag=null;roomLook.moved=false;}
+  canvas.addEventListener('pointerdown',e=>{
+    if(!room||service||e.button>1)return;
+    roomLook.drag={id:e.pointerId,x:e.clientX,y:e.clientY};roomLook.moved=false;
+    try{canvas.setPointerCapture(e.pointerId);}catch{}
+  });
+  canvas.addEventListener('pointermove',e=>{
+    const d=roomLook.drag;
+    if(!d||d.id!==e.pointerId||!room)return;
+    const dx=e.clientX-d.x,dy=e.clientY-d.y;
+    if(Math.abs(dx)+Math.abs(dy)>2)roomLook.moved=true;
+    d.x=e.clientX;d.y=e.clientY;
+    roomLook.yaw=clamp(roomLook.yaw-dx*0.005,-2.6,2.6);
+    roomLook.pitch=clamp(roomLook.pitch-dy*0.004,-1.1,1.1);
+  });
+  const endLook=()=>{roomLook.drag=null;};
+  canvas.addEventListener('pointerup',endLook);canvas.addEventListener('lostpointercapture',endLook);
+  canvas.addEventListener('wheel',e=>{
+    if(!room)return;
+    e.preventDefault();
+    roomLook.fov=clamp(roomLook.fov*Math.exp(Math.sign(e.deltaY)*0.08),.35,1.5);
+  },{passive:false});
+  // Ease the look-around back to centre once the player starts walking again.
+  function roomCamera(baseY,eye){
+    if(Math.abs(player.speed)>.3&&!roomLook.drag){roomLook.yaw*=.9;roomLook.pitch*=.9;}
+    const yaw=player.h+roomLook.yaw,pitch=roomLook.pitch,cp=Math.cos(pitch);
+    cam.position.set(player.x,baseY+eye,player.z);
+    cam.setTarget(new V3(player.x+Math.sin(yaw)*cp,baseY+eye+Math.sin(pitch),player.z+Math.cos(yaw)*cp));
+    cam.fov=roomLook.fov;
   }
 
   let streetDoor=null,streetPose=null,streetTime=0;
@@ -4677,6 +4711,7 @@ body.insideER #c{position:fixed;bottom:0}
   }
   function leaveHouse(){
     if(!room)return;
+    resetRoomLook();cam.fov=.95;
     if(room.subway){
       room.light.dispose();room.root.dispose();room=null;
       world.setEnabled(true);applyEnv();
@@ -4685,9 +4720,10 @@ body.insideER #c{position:fixed;bottom:0}
       return;
     }
     if(room.airport){
-      room.light.dispose();room.root.dispose();room=null;
+      const out=room.outside;
+      room.light.dispose();room.light2?.dispose();room.root.dispose();room=null;
       world.setEnabled(true);applyEnv();
-      player.x=0;player.z=-380;player.h=0;player.speed=0;
+      player.x=out.x;player.z=out.z;player.h=out.h;player.speed=0;
       cam.position.set(player.x,2.1,player.z);hudStatus('Airport · Outside terminal');
       return;
     }
@@ -4719,7 +4755,7 @@ body.insideER #c{position:fixed;bottom:0}
     const light=new BABYLON.PointLight('room lamp',new V3(0,-57.2,0),scene);
     light.diffuse=C3(1,0.83,0.64);light.intensity=0.88;light.range=12;
     room={home,root,light,obstacles:[],baseY:-60};
-    world.setEnabled(false);rain.stop();
+    world.setEnabled(false);rain.stop();resetRoomLook();
     const theme=home.number%3, accent=['#277b83','#b65337','#5666a4'][theme];
     const wood=['#935d42','#704637','#bd8e63'][theme];
     function item(name,w,h,d,x,y,z,color,solid=false,lit=false) {
@@ -4772,7 +4808,7 @@ body.insideER #c{position:fixed;bottom:0}
     const light=new BABYLON.PointLight('condo lobby light',new V3(0,-117.2,0),scene);
     light.diffuse=C3(0.8,0.9,1);light.intensity=0.95;light.range=38;
     room={condo:true,root,light,obstacles:[],baseY:-120};
-    world.setEnabled(false);rain.stop();
+    world.setEnabled(false);rain.stop();resetRoomLook();
     function item(name,w,h,d,x,y,z,color,solid=false){
       if(solid)room.obstacles.push({x,z,w:w/2+0.25,d:d/2+0.25});
       return part(name,w,h,d,x,y,z,mat(color,0.08),root);
@@ -4797,39 +4833,177 @@ body.insideER #c{position:fixed;bottom:0}
     player.x=0;player.z=-12;player.h=Math.PI;player.speed=0;
     cam.position.set(0,-118.38,-12);hudStatus(properties.suite?'Condo · Suite 12B':'Condo · Lobby');
   }
-  function visitAirportLounge(){
+  // A glass terminal with a live departures board, a jet bridge and a walk-through airliner cabin.
+  function visitAirportLounge(site='mainland'){
     const root=new BABYLON.TransformNode('airportLounge',scene);root.position.y=-180;
-    const light=new BABYLON.PointLight('airport lounge light',new V3(0,-177.2,0),scene);
-    light.diffuse=C3(0.82,0.92,1);light.intensity=1;light.range=36;
-    room={airport:true,root,light,obstacles:[],baseY:-180};
-    world.setEnabled(false);rain.stop();
-    function item(name,w,h,d,x,y,z,color,solid=false){
+    const light=new BABYLON.PointLight('airport lounge light',new V3(0,-175,0),scene);
+    light.diffuse=C3(.86,.93,1);light.intensity=.55;light.range=70;
+    const light2=new BABYLON.PointLight('airport cabin light',new V3(12,-176.6,30),scene);
+    light2.diffuse=C3(1,.95,.86);light2.intensity=.5;light2.range=34;
+    const arrive=site==='island'?{x:-240,z:RUNWAY_Z+80,h:0,text:'Flight landed · mainland airport'}:{x:-150,z:resort.lakeZ+35,h:0,text:'Flight landed · Palm Bay resort airport'};
+    const outside=site==='island'?{x:-150,z:resort.lakeZ+35,h:0}:site==='gate'?{x:-240,z:RUNWAY_Z+80,h:0}:{x:0,z:-380,h:0};
+    room={airport:true,site,root,light,light2,obstacles:[],baseY:-180,arrive,outside,boarded:false};
+    world.setEnabled(false);rain.stop();resetRoomLook();
+    const HX=28,HZ=12;
+    function item(name,w,h,d,x,y,z,color,solid=false,lit=false){
       if(solid)room.obstacles.push({x,z,w:w/2+0.2,d:d/2+0.2});
-      return part(name,w,h,d,x,y,z,mat(color,0.08),root);
+      return part(name,w,h,d,x,y,z,lit?emissiveMat(color):mat(color,0.1),root);
     }
-    item('lounge floor',32,0.12,24,0,-0.06,0,'#b8c2c9');
-    item('lounge ceiling',32,0.12,24,0,4.1,0,'#edf3f5');
-    for(const x of [-16,16])item('lounge wall',0.15,4,24,x,2,0,'#dce7eb');
-    for(const z of [-12,12])item('lounge wall',32,4,0.15,0,2,z,'#dce7eb');
-    item('departures wall',12,2.2,0.16,0,2.7,-11.82,'#172033');
-    item('gate sign',8,0.7,0.12,-8,3,-11.7,'#37dcd6');
-    item('gate sign',8,0.7,0.12,8,3,-11.7,'#ffab42');
-    for(const z of [-5,2,8]){
-      item('lounge sofa',9,0.75,2,-8,0.38,z,'#47728a',true);
-      item('lounge table',3,0.55,1.8,3,0.28,z,'#9a7957',true);
-      item('lounge chair',2.2,0.85,2.2,8,0.43,z,'#47728a',true);
+    const glass=new BABYLON.StandardMaterial('terminalGlass',scene);
+    glass.diffuseColor=C3(.55,.8,.95);glass.alpha=.28;glass.specularColor=C3(1,1,1);
+    // hall shell
+    item('floor',HX*2,.12,HZ*2,0,-.06,0,'#c3ccd3');
+    for(let x=-HX+2;x<HX;x+=4)for(let z=-HZ+2;z<HZ;z+=4)if(((x+z)/4)%2===0)item('tile',4,.02,4,x,.01,z,'#aeb9c2');
+    item('ceiling',HX*2,.12,HZ*2,0,6.06,0,'#eef3f6');
+    for(let x=-24;x<=24;x+=8)item('light strip',.5,.05,HZ*2-3,x,5.98,0,'#fff7d6',false,true);
+    for(const x of [-HX,HX])item('end wall',.15,6,HZ*2,x,3,0,'#dfe8ec');
+    item('south wall',HX*2,6,.15,0,3,-HZ,'#dfe8ec');
+    // exit doorway (south) with sign
+    item('exit frame',5,.2,.3,0,3.2,-HZ+.1,'#34d399',false,true);
+    item('exit door glow',4.4,3,.1,0,1.5,-HZ+.06,'#bfe9d6',false,true);
+    marquee(root,'EXIT',0,4,-HZ+.2,3,.7,'#34d399',true);
+    // north wall: floor-to-ceiling windows with the apron beyond, plus the gate opening
+    item('window sill',HX*2,.5,.3,0,.25,HZ,'#8fa0ab');item('window header',HX*2,1,.3,0,5.5,HZ,'#8fa0ab');
+    const pane=BABYLON.MeshBuilder.CreateBox('window glass',{width:HX*2,height:5,depth:.06},scene);
+    pane.position.set(0,3,HZ);pane.material=glass;pane.parent=root;
+    for(let x=-HX+4;x<HX;x+=4)if(Math.abs(x-20)>2.6)item('mullion',.18,5,.2,x,3,HZ,'#6b7b86');
+    item('gate frame',.2,5,.3,18.2,3,HZ,'#475569');item('gate frame',.2,5,.3,21.8,3,HZ,'#475569');
+    marquee(root,'GATE A1  ·  BOARDING',20,5.4,HZ-.25,5,.7,'#ffd166');
+    // apron outside the windows: tarmac, markings, sky backdrop and other aircraft
+    item('apron',HX*6,.1,90,0,-.1,HZ+46,'#4b5563');
+    for(let x=-80;x<=80;x+=16)item('apron line',.3,.02,70,x,0,HZ+42,'#fde047');
+    const sky=new BABYLON.DynamicTexture('apronSky',{width:8,height:256},scene,false);
+    const sc=sky.getContext(),gr=sc.createLinearGradient(0,0,0,256);gr.addColorStop(0,'#4aa3f0');gr.addColorStop(.65,'#bde3ff');gr.addColorStop(1,'#eaf6ff');sc.fillStyle=gr;sc.fillRect(0,0,8,256);sky.update();
+    const skyMat=new BABYLON.StandardMaterial('apronSkyMat',scene);skyMat.emissiveTexture=sky;skyMat.diffuseColor=C3(0,0,0);skyMat.disableLighting=true;
+    const backdrop=BABYLON.MeshBuilder.CreatePlane('sky backdrop',{width:400,height:90},scene);
+    backdrop.position.set(0,40,HZ+95);backdrop.rotation.y=Math.PI;backdrop.material=skyMat;backdrop.parent=root;
+    backdrop.onDisposeObservable.add(()=>{sky.dispose();skyMat.dispose();});
+    item('control tower',6,26,6,-60,13,HZ+80,'#cbd5e1');item('tower cab',10,4,10,-60,28,HZ+80,'#38bdf8');
+    const jet=(x,z,len,colour)=>{item('parked fuselage',len,3.2,3.2,x,2.2,z,'#f8fafc');item('parked nose',3,2.6,2.6,x+len/2+1.2,2,z,'#e2e8f0');item('parked wing',9,.25,len*.7,x-len*.05,1.7,z,'#cbd5e1');item('parked tail',3,5,.3,x-len/2+1,5,z,colour);};
+    jet(-30,HZ+36,28,'#ef4444');jet(-8,HZ+58,26,'#3b82f6');
+    // the boarding bridge: telescoping tunnel from gate A1 to the aircraft door
+    const bx=20;
+    item('bridge floor',3.6,.12,15.5,bx,-.06,HZ+7,'#7c8793');
+    item('bridge roof',3.8,.14,15.5,bx,3.1,HZ+7,'#c9d3da');
+    for(const side of [-1,1]){
+      item('bridge wall',.14,3.1,15.5,bx+side*1.85,1.55,HZ+7,'#dfe6ea');
+      for(let z=HZ+1.4;z<HZ+14.5;z+=2.2)item('bridge window',.06,.9,1.3,bx+side*1.78,1.9,z,'#8fd0f2',false,true);
     }
-    item('cafe counter',10,1.1,2.2,10,0.55,-8,'#6b4b38',true);
-    item('window',18,2.2,0.12,-16,2.4,-2,'#75bdd7',false);
-    player.x=0;player.z=8;player.h=Math.PI;player.speed=0;
-    cam.position.set(0,-178.38,8);hudStatus('Airport lounge · departures on screen');
+    for(let z=HZ+1.2;z<HZ+14.6;z+=2.2)for(const side of [-1,1])item('bridge rib',.1,3.15,.18,bx+side*1.9,1.55,z,'#9aa7b0');
+    item('bridge carpet',2,.02,15,bx,.015,HZ+7,'#1d4ed8');
+    for(const side of [-1,1])item('bridge wheel',.5,.7,.7,bx+side*2.1,.35,HZ+10,'#1f2937');
+    marquee(root,'GATE A1  ·  TO '+(site==='island'?'MAINLAND':'PALM BAY'),bx,2.5,HZ+1.1,3.2,.6,'#ffd166',true);
+    // the airliner: an outer white shell with a lived-in cabin, walkable along x
+    const cz0=HZ+14,L0=-9,L1=38;
+    item('fuselage roof',L1-L0,.18,5,(L0+L1)/2,3.3,cz0+3,'#f8fafc');
+    item('cabin floor',L1-L0,.12,4.2,(L0+L1)/2,-.06,cz0+3,'#475569');
+    item('cabin ceiling',L1-L0,.1,4.2,(L0+L1)/2,3.1,cz0+3,'#e5e7eb');
+    item('fuselage belly',L1-L0,.4,5,(L0+L1)/2,-.35,cz0+3,'#e2e8f0');
+    item('far cabin wall',L1-L0,3.2,.16,(L0+L1)/2,1.55,cz0+5.1,'#f1f5f9');
+    item('far hull',L1-L0,3.4,.1,(L0+L1)/2,1.6,cz0+5.25,'#f8fafc');
+    // near wall: two sections around the door so you walk straight in from the bridge
+    for(const [a,bb] of [[L0,bx-1.3],[bx+1.3,L1]])item('near hull',bb-a,3.2,.16,(a+bb)/2,1.55,cz0+.9,'#f8fafc');
+    item('door frame',.16,3.2,.4,bx-1.4,1.55,cz0+.9,'#fbbf24');item('door frame',.16,3.2,.4,bx+1.4,1.55,cz0+.9,'#fbbf24');
+    item('cabin front bulkhead',.2,3.2,4.2,L1,1.55,cz0+3,'#e5e7eb');
+    item('cockpit door',.1,2.6,1.4,L1-.1,1.3,cz0+3,'#475569');
+    item('rear bulkhead',.2,3.2,4.2,L0,1.55,cz0+3,'#e5e7eb');
+    item('nose cone',5,3,3.6,L1+3,1.5,cz0+3,'#f1f5f9');item('tail fin',3,6,.3,L0-2,5.2,cz0+3,'#2563eb');
+    item('aisle carpet',L1-L0-1,.02,.7,(L0+L1)/2,.02,cz0+3,'#7f1d1d');
+    for(let x=L0+2;x<L1-1;x+=1.8){
+      for(const sd of [-1,1]){
+        item('cabin window',.7,.55,.06,x,1.75,cz0+3+sd*2.02,'#8fd0f2',false,true);
+      }
+    }
+    // seats: 2 + 2 either side of the aisle, with an open gap by the door
+    for(let x=L0+2;x<L1-1.6;x+=1.15){
+      if(Math.abs(x-bx)<1.9)continue;
+      for(const sz of [-1,1])for(const off of [1.0,1.55]){
+        const z=cz0+3+sz*off*1.12;
+        room.obstacles.push({x,z,w:.5,d:.34});
+        item('seat base',.78,.34,.46,x,.22,z,'#1d4ed8');
+        item('seat back',.12,.78,.46,x-.34,.7,z,'#2563eb');
+        item('headrest',.1,.22,.3,x-.36,1.15,z,'#bfdbfe');
+      }
+      for(const sz of [-1,1])item('overhead bin',.95,.38,.85,x,2.75,cz0+3+sz*1.55,'#e2e8f0');
+    }
+    // wings and tail seen through the hall windows
+    item('wing',9,.22,15,12,1.2,cz0-8,'#cbd5e1');item('wing',9,.22,13,12,1.2,cz0+14,'#cbd5e1');item('engine',3.2,1.5,1.6,14,.75,cz0-4,'#94a3b8');
+    // ---- hall furniture
+    for(let i=0;i<4;i++){
+      const x=-23+i*5.2;
+      item('check-in desk',3.6,1.1,1.3,x,.55,-5,'#475569',true);item('desk top',3.8,.1,1.5,x,1.14,-5,'#e2e8f0');
+      item('check-in screen',1.2,.7,.08,x,2.5,-5.6,'#38bdf8',false,true);
+    }
+    marquee(root,'CHECK-IN',-15,5.1,-HZ+.25,6,.9,'#7dd3fc',true);
+    for(const z of [-.5,3.5,7.5]){
+      for(const x of [-18,-6,6]){
+        item('gate bench',5,.5,1.1,x,.28,z,'#1e3a8a',true);item('gate bench back',5,.6,.2,x,.75,z-.5,'#1e40af');
+      }
+    }
+    item('cafe counter',8,1.1,1.8,-23,.55,7.6,'#6b4b38',true);item('cafe top',8.2,.1,2,-23,1.15,7.6,'#d6c3a3');
+    marquee(root,'SKY CAFE',-23,3.3,9.2,5,.8,'#fbbf24');
+    item('duty free shelf',7,2.2,1,10,1.1,-HZ+1.1,'#7c5a3a',true);marquee(root,'DUTY FREE',10,3.5,-HZ+.25,5,.8,'#f472b6',true);
+    for(const x of [-26,26])for(const z of [-9,9]){item('planter',1.3,.8,1.3,x,.4,z,'#6b4b38',true);item('plant',1,1.6,1,x,1.6,z,'#16a34a');}
+    // the live departures board, redrawn once a second from the same flight list as the HUD board
+    const bw=1536,bh=420,btex=new BABYLON.DynamicTexture('liveBoard',{width:bw,height:bh},scene,false);
+    const bmat=new BABYLON.StandardMaterial('liveBoardMat',scene);
+    bmat.diffuseColor=C3(0,0,0);bmat.emissiveTexture=btex;bmat.disableLighting=true;
+    function drawBoard(){
+      const c=btex.getContext(),now=Date.now();
+      c.fillStyle='#050b1a';c.fillRect(0,0,bw,bh);
+      c.fillStyle='#fbbf24';c.font='900 54px monospace';c.textAlign='left';c.fillText('DEPARTURES',36,62);
+      c.textAlign='right';c.fillStyle='#93c5fd';c.fillText(new Date(now).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit',second:'2-digit'}),bw-36,62);
+      c.textAlign='left';c.font='700 34px monospace';c.fillStyle='#64748b';
+      [['TIME',36],['DESTINATION',280],['GATE',900],['STATUS',1100]].forEach(([t,x])=>c.fillText(t,x,112));
+      if(now-departuresBase>90*60000)departuresBase=now;
+      departures.forEach((f,i)=>{
+        const at=departuresBase+f.offset*60000,missed=now>at+120000,boarding=!missed&&at-now<300000,y=162+i*50;
+        c.fillStyle=missed?'#64748b':boarding?'#4ade80':'#f1f5f9';
+        c.fillText(new Date(at).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'}),36,y);
+        c.fillText(f.destination.toUpperCase(),280,y);c.fillText(f.gate,900,y);
+        c.fillText(missed?'DEPARTED':boarding?'BOARDING':'ON TIME',1100,y);
+      });
+      btex.update();
+    }
+    const board=BABYLON.MeshBuilder.CreatePlane('departures board',{width:11,height:3},scene);
+    board.position.set(-HX+.3,3.6,-.5);board.rotation.y=-Math.PI/2;board.material=bmat;board.parent=root;
+    board.onDisposeObservable.add(()=>{btex.dispose();bmat.dispose();});
+    item('board frame',.1,3.3,11.3,-HX+.1,3.6,-.5,'#1e293b');
+    const board2=board.clone('departures board 2');board2.position.set(HX-.3,3.6,-.5);board2.rotation.y=Math.PI/2;board2.parent=root;
+    item('board frame',.1,3.3,11.3,HX-.1,3.6,-.5,'#1e293b');
+    drawBoard();room.drawBoard=drawBoard;room.boardClock=0;
+    // where you may walk: the hall, the bridge and the aircraft cabin
+    room.walkable=(x,z)=>
+      (Math.abs(x)<HX-.6&&z>-HZ+.4&&z<HZ-.6)||
+      (Math.abs(x-bx)<1.5&&z>=HZ-.7&&z<cz0+.9+.1)||
+      (x>L0+.6&&x<L1-.6&&z>cz0+1.4&&z<cz0+4.6)||
+      (Math.abs(x-bx)<1.2&&z>cz0&&z<cz0+1.6);
+    room.inCabin=()=>player.z>cz0+1.2;
+    room.nearExit=()=>player.z<-HZ+4&&Math.abs(player.x)<3.5;
+    player.x=0;player.z=-HZ+2.6;player.h=0;player.speed=0;
+    cam.position.set(player.x,-178.38,player.z);
+    hudStatus('Airport terminal · departures on screen · gate A1 is at the east end');
+  }
+  function boardFlight(){
+    if(!room?.airport||room.boarded)return;
+    room.boarded=true;
+    const a=room.arrive;
+    hudStatus('Boarding · seatbelts fastened · take-off…');
+    $('flash').textContent='Departing…';
+    setTimeout(()=>{
+      if(!room?.airport)return;
+      room.outside={x:a.x,z:a.z,h:a.h};
+      leaveHouse();
+      hudStatus(a.text);
+      awardExplorerPoints(10,'Frequent flyer');
+    },1400);
   }
   function visitSubway(){
     const root=new BABYLON.TransformNode('subwayStation',scene);root.position.y=-240;
     const light=new BABYLON.PointLight('subway lights',new V3(0,-237.2,0),scene);
     light.diffuse=C3(0.78,0.88,1);light.intensity=1.05;light.range=52;
     room={subway:true,root,light,obstacles:[],baseY:-240,riding:false};
-    world.setEnabled(false);rain.stop();
+    world.setEnabled(false);rain.stop();resetRoomLook();
     function item(name,w,h,d,x,y,z,color,solid=false){
       if(solid)room.obstacles.push({x,z,w:w/2+0.2,d:d/2+0.2});
       return part(name,w,h,d,x,y,z,mat(color,0.08),root);
@@ -4866,19 +5040,19 @@ body.insideER #c{position:fixed;bottom:0}
       $('keysHelp').textContent='Blue Line · E exit train';
       return;
     }
-    const valid=(x,z)=>!room.obstacles.some(b=>Math.abs(x-b.x)<b.w && Math.abs(z-b.z)<b.d);
-    const limits=room.subway?{x:11.6,zMin:-35,zMax:35}:room.airport?{x:15.6,zMin:-11.6,zMax:11.6}:room.condo?{x:14.6,zMin:-19.4,zMax:19.4}:{x:4.6,zMin:-4.1,zMax:4.1};
+    const valid=(x,z)=>!room.obstacles.some(b=>Math.abs(x-b.x)<b.w && Math.abs(z-b.z)<b.d) && (!room.walkable||room.walkable(x,z));
+    const limits=room.subway?{x:11.6,zMin:-35,zMax:35}:room.airport?{x:60,zMin:-12,zMax:48}:room.condo?{x:14.6,zMin:-19.4,zMax:19.4}:{x:4.6,zMin:-4.1,zMax:4.1};
     const x=clamp(player.x+Math.sin(player.h)*dt*player.speed,-limits.x,limits.x);
     const z=clamp(player.z+Math.cos(player.h)*dt*player.speed,limits.zMin,limits.zMax);
     if(valid(x,player.z)) player.x=x;
     if(valid(player.x,z)) player.z=z;
-    cam.position.set(player.x,room.baseY+1.62,player.z);
-    cam.setTarget(new V3(player.x+Math.sin(player.h),room.baseY+1.47,player.z+Math.cos(player.h)));
+    roomCamera(room.baseY,1.62);
+    if(room.airport){room.boardClock+=dt;if(room.boardClock>1){room.boardClock=0;room.drawBoard();}}
     $('spd').textContent=Math.round(Math.abs(player.speed)*3.6);
-    $('mode').textContent=room.subway?'Subway Blue Line · Station':room.airport?'Airport lounge':room.condo?(properties.suite?'Condo Suite 12B · Inside':'Harbour Condo · Inside'):'House '+room.home.number+' · Inside';
+    $('mode').textContent=room.subway?'Subway Blue Line · Station':room.airport?(room.inCabin()?'Airliner cabin':'Airport terminal'):room.condo?(properties.suite?'Condo Suite 12B · Inside':'Harbour Condo · Inside'):'House '+room.home.number+' · Inside';
     $('times').textContent=$('alt').textContent=$('status').textContent='';
-    $('condition').hidden=true;$('flash').textContent=room.subway?'E · Leave subway':room.airport?'E · Leave lounge':room.condo?'E · Leave condo':'E · Leave house';
-    $('keysHelp').textContent=room.subway?'W/S walk · A/D turn · Explore · E on train / leave station':room.airport?'W/S walk · A/D turn · Lounge · E outside':room.condo?'W/S walk · A/D turn · Elevator/stairs/suites · E outside':'W/S walk · A/D turn · E outside';
+    $('condition').hidden=true;$('flash').textContent=room.subway?'E · Leave subway':room.airport?(room.inCabin()?'E · Take off':'E · Leave terminal'):room.condo?'E · Leave condo':'E · Leave house';
+    $('keysHelp').textContent=room.subway?'W/S walk · A/D turn · Explore · E on train / leave station':room.airport?'W/S walk · A/D turn · drag to look · wheel to zoom · gate A1 east end · E at the cabin to fly':room.condo?'W/S walk · A/D turn · Elevator/stairs/suites · E outside':'W/S walk · A/D turn · E outside';
   }
   function interact(){
     if(!game.running || game.paused)return;
@@ -4894,27 +5068,29 @@ body.insideER #c{position:fixed;bottom:0}
       else leaveHouse();
       return;
     }
+    if(room?.airport){
+      if(room.inCabin())boardFlight();
+      else if(room.nearExit())leaveHouse();
+      else hudStatus('Walk to the glass exit at the south end to leave, or down the jet bridge at gate A1 to fly');
+      return;
+    }
     if(room)return leaveHouse();
     const spot=isleSpotHere();
     if(spot){spot.open(spot);return;}
     if(player.mode==='walk'){
       if(Math.hypot(player.x-(-18),player.z-302)<18){visitSubway();return;}
       if((Math.hypot(player.x-110,player.z+420)<55 || Math.hypot(player.x+110,player.z+420)<55)){
-        visitAirportLounge();return;
+        visitAirportLounge('mainland');return;
       }
       if(Math.hypot(player.x-resort.petStore.x,player.z-(resort.petStore.z+18))<28){
         hudStatus('Pet Store · friendly dogs and cats are outside to meet');
         return;
       }
       if(Math.hypot(player.x-(-150),player.z-resort.lakeZ)<45){
-        player.x=-240;player.z=RUNWAY_Z+80;player.h=0;
-        hudStatus('Passenger flight · arrived at mainland airport');
-        return;
+        visitAirportLounge('island');return;
       }
       if(Math.hypot(player.x-(-240),player.z-(RUNWAY_Z+80))<45){
-        player.x=-150;player.z=resort.lakeZ+35;player.h=0;
-        hudStatus('Passenger flight · arrived at resort island airport');
-        return;
+        visitAirportLounge('gate');return;
       }
       if(Math.abs(player.x-resort.condo.x)<25 && Math.abs(player.z-(resort.condo.z+18))<8){
         visitCondo();return;
@@ -5319,7 +5495,7 @@ body.insideER #c{position:fixed;bottom:0}
   function updateHUD(now) {
     const nearMainlandAirport=(player.mode==='walk' && Math.hypot(player.x-(-240),player.z-(RUNWAY_Z+80))<180) || (player.mode==='walk' && Math.abs(player.z+420)<100 && Math.abs(player.x)<230);
     const nearResortAirport=player.mode==='walk' && Math.hypot(player.x-(-150),player.z-resort.lakeZ)<180;
-    if(game.running && (nearMainlandAirport || nearResortAirport || room?.airport)){$('departures').style.display='block';updateDeparturesBoard();}
+    if(game.running && !room && (nearMainlandAirport || nearResortAirport)){$('departures').style.display='block';updateDeparturesBoard();}
     else $('departures').style.display='none';
     const air=player.mode==='vehicle' && VEH[vehKind].flight;
     $('unit').textContent=air?' kt':' km/h';
@@ -5368,10 +5544,10 @@ body.insideER #c{position:fixed;bottom:0}
       const nearResortAirport=Math.hypot(player.x-(-150),player.z-resort.lakeZ)<45;
       const nearMainlandAirport=Math.hypot(player.x-(-240),player.z-(RUNWAY_Z+80))<45;
       if(nearSubway) walkPrompt='E · Enter subway';
-      else if(nearMainlandTerminal) walkPrompt='E · Enter airport lounge';
+      else if(nearMainlandTerminal) walkPrompt='E · Enter airport terminal';
       else if(nearPetStore) walkPrompt='E · Visit pet store';
       else if(nearCondo) walkPrompt='E · Enter Harbour Condo';
-      else if(nearResortAirport || nearMainlandAirport) walkPrompt='E · Board passenger flight';
+      else if(nearResortAirport || nearMainlandAirport) walkPrompt='E · Enter airport terminal';
     }
     if(game.running && !room){
       const spot=isleSpotHere();
