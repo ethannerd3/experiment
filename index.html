@@ -5000,6 +5000,7 @@ body.insideER #c{position:fixed;bottom:0}
       return;
     }
     if(room.airport){
+      room.endOutsideView?.();
       const out=room.outside;
       room.light.dispose();room.light2?.dispose();room.root.dispose();room=null;
       world.setEnabled(true);applyEnv();
@@ -5346,6 +5347,7 @@ body.insideER #c{position:fixed;bottom:0}
         const uv=new BABYLON.Vector4(u0,0,u0+.14,1);
         const w=BABYLON.MeshBuilder.CreatePlane('cabin window view',{width:.66,height:.52,sideOrientation:BABYLON.Mesh.DOUBLESIDE,frontUVs:uv,backUVs:uv},scene);
         w.position.set(x,1.75,zz-sd*.035);w.material=vmat;w.parent=root;
+        (room.windows=room.windows||[]).push({mesh:w,sd});
         if(!viewOwned){viewOwned=true;w.onDisposeObservable.add(()=>{vtex.dispose();vmat.dispose();});}
       }
     }
@@ -5422,14 +5424,56 @@ body.insideER #c{position:fixed;bottom:0}
     const flightSpeed=t=>t<4?.1+.1*(t/4):t<10?.2+.8*((t-4)/6):t<32?1:t<38?1-.3*((t-32)/6):.7-.65*((t-38)/4);
     const flightAlt=t=>t<10?0:t<18?(t-10)/8*.85:t<32?.85+.15*Math.min(1,(t-18)/4):t<38?1-.7*((t-32)/6):.3-.3*((t-38)/4);
     const flightLabel=t=>t<4?'Taxiing to the runway':t<10?'Take-off roll · hold on':t<18?'Climbing out':t<32?'Cruising at 35,000 ft':t<38?'Descending':'Landing';
+    // The real world outside: two extra cameras ride along the route and render the actual city, lake and islands
+    // into textures that replace the painted view in the windows (right-hand windows look right, left-hand look left).
+    room.route={from:site==='island'?{x:0,z:resort.lakeZ+520}:{x:-420,z:RUNWAY_Z},to:{x:arrive.x,z:arrive.z}};
+    const cum=[0];for(let i=1;i<=FL*10;i++)cum.push(cum[i-1]+flightSpeed(i/10));
+    room.startOutsideView=()=>{
+      if(room.outsideView)return;
+      try{
+        const R=room,rtts=[],cams=[],mats=[];
+        const MASK=0x10000000;
+        world.setEnabled(true);
+        for(const m of world.getChildMeshes(false))m.layerMask=MASK;   // main camera (mask 0x0FFFFFFF) no longer draws the city
+        for(const sd of [-1,1]){
+          const c=new BABYLON.FreeCamera('windowCam'+sd,new V3(0,50,0),scene);
+          c.fov=.9;c.minZ=1;c.maxZ=7000;c.layerMask=MASK;
+          const t=new BABYLON.RenderTargetTexture('windowRtt'+sd,{width:768,height:192},scene,false);
+          t.activeCamera=c;t.refreshRate=2;t.renderList=world.getChildMeshes(false).filter(m=>m.getTotalVertices&&m.getTotalVertices()>0||m.thinInstanceCount>0);
+          scene.customRenderTargets.push(t);
+          const m=new BABYLON.StandardMaterial('windowOut'+sd,scene);m.diffuseColor=C3(0,0,0);m.emissiveTexture=t;m.disableLighting=true;m.fogEnabled=false;
+          rtts.push(t);cams.push(c);mats.push(m);
+        }
+        // sd=-1 is the near wall (right side of the aircraft), sd=+1 the far wall (left side)
+        for(const w of R.windows)w.mesh.material=mats[w.sd<0?0:1];
+        R.outsideView={rtts,cams,mats,MASK};
+      }catch(e){console.warn('outside view unavailable',e);}
+    };
+    room.updateOutsideView=t=>{
+      const v=room.outsideView;if(!v)return;
+      const p=cum[Math.min(cum.length-1,Math.round(t*10))]/cum[cum.length-1],A=room.route.from,B=room.route.to;
+      const x=A.x+(B.x-A.x)*p,z=A.z+(B.z-A.z)*p,al=flightAlt(t),y=3+al*900;
+      let hx=B.x-A.x,hz=B.z-A.z;const hl=Math.hypot(hx,hz)||1;hx/=hl;hz/=hl;
+      [[v.cams[0],hz,-hx],[v.cams[1],-hz,hx]].forEach(([c,dx,dz])=>{
+        c.position.set(x,y,z);
+        c.setTarget(new V3(x+dx*100,y-100*(.1+al*.35),z+dz*100));
+      });
+    };
+    room.endOutsideView=()=>{
+      const v=room.outsideView;if(!v)return;
+      for(const m of world.getChildMeshes(false))m.layerMask=0x0FFFFFFF;
+      for(const t of v.rtts){const i=scene.customRenderTargets.indexOf(t);if(i>=0)scene.customRenderTargets.splice(i,1);t.dispose();}
+      v.cams.forEach(c=>c.dispose());v.mats.forEach(m=>m.dispose());
+      room.outsideView=null;
+    };
     room.flightInfo=()=>room.flight?{t:room.flight.t,total:FL,label:flightLabel(room.flight.t)}:null;
     let drawT=0;
     room.update=dt=>{
       const f=room.flight;if(!f)return;
       f.t+=dt;
       if(f.t>=FL){arriveFlight();return;}
-      f.draw=(f.draw||0)+dt;
-      if(f.draw>.06){f.draw=0;drawView(flightAlt(f.t),flightSpeed(f.t),f.t);}
+      if(room.outsideView)room.updateOutsideView(f.t);
+      else{f.draw=(f.draw||0)+dt;if(f.draw>.06){f.draw=0;drawView(flightAlt(f.t),flightSpeed(f.t),f.t);}}
       const step=Math.floor(f.t);
       if(step!==f.step){f.step=step;const L=flightLabel(f.t);if(L!==f.label){f.label=L;hudStatus(L+(f.t<4?'… doors closed':''));}}
     };
@@ -5442,6 +5486,8 @@ body.insideER #c{position:fixed;bottom:0}
     if(!room?.airport||room.flight||room.boarded)return;
     room.boarded=true;
     room.flight={t:0};
+    room.startOutsideView?.();
+    room.updateOutsideView?.(0);
     player.z=Math.max(player.z,room.cabinMinZ||player.z);player.speed=0;
     hudStatus('Doors closed · seatbelts fastened · taxiing to the runway…');
   }
