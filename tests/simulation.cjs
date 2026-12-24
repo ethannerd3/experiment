@@ -66,6 +66,25 @@ test('local tabs work without the broker and stay separated by world',async()=>{
     assert.equal(c.peers.size,0);
   }finally{a.close();b.close();c.close();}
 });
+test('chat reaches players in the same room only, is cleaned, and is rate limited',async()=>{
+  const shared=vm.runInNewContext(fs.readFileSync('traffic.js','utf8')+';sharedTraffic',
+    {BroadcastChannel,crypto,performance,TextEncoder,TextDecoder,setTimeout,clearTimeout});
+  const make=()=>({dispose(){}});
+  const a=shared('room-x',make),b=shared('room-x',make),c=shared('room-y',make);
+  const got=[],other=[];b.onChat=m=>got.push(m);c.onChat=m=>other.push(m);
+  try{
+    assert.equal(a.chat('Ann','hi \u0007there'),true);
+    assert.equal(a.chat('','empty name'),false);
+    a.chat('Ann','too soon');
+    await new Promise(r=>setTimeout(r,700));
+    a.chat('Ann','x'.repeat(500));
+    await new Promise(r=>setTimeout(r,100));
+    assert.equal(got[0].text,'hi there');
+    assert.equal(got.length,2);                 // the "too soon" line is dropped by the receiver's rate limit
+    assert.equal(got[1].text.length,120);
+    assert.equal(other.length,0);
+  }finally{a.close();b.close();c.close();}
+});
 test('advanced flight captures all three targets across north and releases on manual input',()=>{
   const p={...plane(),gear:false},c={v:65,h:350*Math.PI/180};
   const d=Object.assign(flightDirector(p,c),{ap:true,at:true,speed:150,heading:20,altitude:1200});

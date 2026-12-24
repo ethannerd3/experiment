@@ -154,6 +154,15 @@ street of shops, cafes and flats leading down to the water.
 The loading screen is animated and shows tips while the city builds. The Ferry
 (any pier) fades to a sailing card, then drops you at the destination pier.
 
+## Chat and rooms
+
+Press **Enter** while playing to chat. Set your **name** and an optional **room code** on the home screen.
+Everyone using the same code (and the same map) shares a private room: they see each other and each other's
+chat. With **Safe co-op** ticked, chat only works inside a room code, so public rooms stay chat-free; untick it
+to chat in the public room. Messages are plain text, at most 120 characters, rate limited, and can be muted
+from the chat panel. There is no voice. Chat travels over the same public relay as player positions, so
+don't share personal information.
+
 ## Downtown civic blocks
 
 The main downtown has its own public buildings, each replacing one ordinary block and enterable with **E**:

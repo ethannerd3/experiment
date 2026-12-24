@@ -87,7 +87,60 @@ button.primary:hover{background:linear-gradient(135deg,#22c55e,#10b981)}
 #loader .ld-tip{margin-top:14px;min-height:34px;font-size:13px;line-height:1.4;color:#cbd5e1;transition:opacity .35s}
 #loader .ld-tip.fade{opacity:0}
 @media (prefers-reduced-motion:reduce){#loader *{animation-duration:60s!important}}
-#menu{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;padding:24px;overflow:auto;background:radial-gradient(circle at 50% 20%,rgba(37,99,235,.22),transparent 42%),rgba(3,7,18,.82);backdrop-filter:blur(7px)}
+/* ---- home screen ---- */
+#menu .panel{width:min(860px,100%);padding:0;overflow:auto;scroll-behavior:smooth}
+#menu .panel>*{margin-left:30px;margin-right:30px}
+.hero{display:flex;align-items:center;justify-content:space-between;gap:22px;margin:0 !important;padding:34px 30px 22px;background:linear-gradient(135deg,rgba(37,99,235,.35),rgba(14,165,233,.12) 55%,transparent),repeating-linear-gradient(90deg,rgba(255,255,255,.035) 0 2px,transparent 2px 46px)}
+.hero h1{margin:4px 0 8px !important;font-size:clamp(34px,5.4vw,54px) !important;font-weight:900;letter-spacing:-.05em}
+.hero h1 em{font-style:normal;background:linear-gradient(90deg,#38bdf8,#a78bfa,#f472b6);-webkit-background-clip:text;background-clip:text;color:transparent}
+.hero .eyebrow{display:inline-block;padding:3px 10px;border:1px solid rgba(56,189,248,.5);border-radius:99px;font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:#bae6fd;background:rgba(14,165,233,.12)}
+.hero .dim{max-width:520px;margin:0}
+.hero .brand-mark{width:76px;height:76px;font-size:34px;border-radius:22px;animation:bob 4s ease-in-out infinite}
+@keyframes bob{50%{transform:translateY(-6px) rotate(-3deg)}}
+.who{display:grid;grid-template-columns:1fr 1.4fr;gap:12px;margin-top:18px !important;margin-bottom:14px !important}
+.who label{display:block;font-size:11px;text-transform:uppercase;letter-spacing:.12em;color:#93c5fd}
+.who input{display:block;width:100%;margin-top:6px;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:rgba(15,23,42,.7);color:var(--text);text-transform:none;letter-spacing:0;font-size:14px}
+.who input:focus{outline:2px solid var(--accent);outline-offset:1px}
+.sect{margin-top:22px !important}
+.tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.tile{display:flex;flex-direction:column;align-items:flex-start;gap:3px;padding:14px 14px 12px;text-align:left;min-height:96px;border-radius:16px;position:relative;overflow:hidden}
+.tile .ti{font-size:28px;line-height:1;margin-bottom:6px;filter:drop-shadow(0 4px 8px rgba(0,0,0,.35))}
+.tile b{font-size:15px}
+.tile small{font-size:11.5px;opacity:.82;line-height:1.35}
+.tile::after{content:"";position:absolute;inset:auto -30% -60% auto;width:120px;height:120px;border-radius:50%;background:currentColor;opacity:.08}
+.tile:hover{transform:translateY(-3px)}
+.tile.t-arcade{background:linear-gradient(145deg,#3b2a7a,#241848);border-color:#bd97ff;color:#efe7ff}
+.tile.t-resort{background:linear-gradient(145deg,#0e6f7d,#0b3f55);border-color:#5eead4;color:#e0fffb}
+.tile.t-town{background:linear-gradient(145deg,#8a4b16,#5a2f0e);border-color:#fdba74;color:#fff1de}
+.tile.t-er{background:linear-gradient(145deg,#9b2447,#5c1429);border-color:#f87291;color:#ffe8ef}
+.footbar{position:sticky;bottom:0;z-index:5;display:flex;gap:10px;align-items:center;margin:22px 0 0 !important;padding:14px 30px 16px;background:linear-gradient(180deg,rgba(15,23,42,0),rgba(15,23,42,.96) 30%);backdrop-filter:blur(6px)}
+.footbar button.primary{margin:0;flex:1}
+.footbar #msg{margin:0;flex:none;min-width:90px;text-align:right}
+.footbar #resume{flex:none;width:auto;padding:13px 22px}
+.mode-cards.opts.four{grid-template-columns:repeat(3,1fr)}
+.mode-cards button{padding:12px 13px;font-weight:650}
+@media(max-width:720px){.tiles{grid-template-columns:1fr 1fr}.who{grid-template-columns:1fr}.hero .brand-mark{display:none}#menu .panel>*{margin-left:16px;margin-right:16px}.hero{padding:24px 16px 16px}.footbar{padding:12px 16px 14px}}
+/* ---- chat ---- */
+#chat{position:fixed;left:18px;bottom:84px;width:min(380px,calc(100vw - 36px));z-index:30;display:none;flex-direction:column;gap:6px;pointer-events:none}
+#chat.on{display:flex}
+#chatHead{display:none;align-items:center;justify-content:space-between;font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:#93c5fd;pointer-events:auto}
+#chat.open #chatHead{display:flex}
+#chatHead button{padding:3px 9px;font-size:11px;border-radius:8px}
+#chatLog{display:flex;flex-direction:column;gap:3px;max-height:190px;overflow:hidden;justify-content:flex-end}
+#chat.open #chatLog{overflow-y:auto;pointer-events:auto;padding:8px;border:1px solid var(--line);border-radius:12px;background:rgba(8,15,30,.78);backdrop-filter:blur(8px)}
+.chatMsg{padding:5px 10px;border-radius:10px;background:rgba(8,15,30,.62);font-size:13px;line-height:1.35;word-break:break-word;transition:opacity 1.2s;text-shadow:0 1px 2px #000}
+.chatMsg b{color:#7dd3fc;margin-right:6px}
+.chatMsg.self b{color:#86efac}
+.chatMsg.sys{color:#fde68a;font-style:italic}
+.chatMsg.sys b{display:none}
+#chat:not(.open) .chatMsg.old{opacity:0}
+#chatForm{display:none;pointer-events:auto}
+#chat.open #chatForm{display:block}
+#chatInput{width:100%;padding:10px 12px;border-radius:12px;border:1px solid #38bdf8;background:rgba(8,15,30,.92);color:var(--text);font-size:14px}
+#chatHint{position:fixed;left:22px;bottom:70px;font-size:11px;color:#9fb0c9;display:none;z-index:29}
+body.chatReady #chatHint{display:block}
+body.insideER #chat,body.insideArcade #chat{display:none !important}
+#menu{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;padding:24px;overflow:auto;background:radial-gradient(circle at 18% 12%,rgba(56,189,248,.28),transparent 38%) 0 0/100% 100%,radial-gradient(circle at 85% 80%,rgba(129,140,248,.30),transparent 42%) 0 0/100% 100%,rgba(3,7,18,.9);backdrop-filter:blur(7px)}
 .panel{position:relative;width:min(780px,100%);padding:28px;border:1px solid rgba(148,163,184,.24);border-radius:24px;background:linear-gradient(145deg,var(--panel),rgba(15,23,42,.86));box-shadow:0 30px 90px rgba(0,0,0,.45);max-height:calc(100vh - 48px);overflow:auto}
 .panel::before{content:"";position:absolute;inset:0 0 auto;height:3px;border-radius:24px 24px 0 0;background:linear-gradient(90deg,#38bdf8,#818cf8,#22d3ee)}
 .panel h1{margin:2px 0 5px;font-size:clamp(28px,4vw,38px);line-height:1;letter-spacing:-.045em}
@@ -160,8 +213,7 @@ body.pilot #bar{bottom:6px;left:50%;right:auto;transform:translateX(-50%);width:
 #hospital iframe{width:100%;flex:1;min-height:0;border:0}
 #leaveER{margin-left:auto}
 #findArcade,#findER{display:none!important}
-#startER,#findER{border-color:#f87291;color:#ffe8ef;background:#781c39}
-#startER{margin-top:12px;margin-right:8px}
+#findER{border-color:#f87291;color:#ffe8ef;background:#781c39}
 @media(max-width:720px){#hospital header span{display:none}}
 #fc{position:fixed;top:16px;left:calc(50% + 65px);transform:translateX(-50%);background:#0b1726ed;border:1px solid #43556b;box-shadow:0 6px 18px #0004;border-radius:12px;padding:8px 10px;color:#b4c6db;font:600 12px monospace;width:max-content;max-width:96vw}
 #fc button{padding:4px 7px;font:700 13px monospace;border-radius:5px;background:#203449}
@@ -179,7 +231,7 @@ body.pilot #fc{top:60px;left:50%}
 #hospital header{background:#071722}
 body.insideER #hud,body.insideER #bar,body.insideER #touchControls,body.insideArcade #hud,body.insideArcade #bar{display:none}
 body.insideER #c{position:fixed;bottom:0}
-#startArcade,#findArcade,#arcExit{background:#32225e;border-color:#bd97ff;color:#efe7ff}
+#findArcade,#arcExit{background:#32225e;border-color:#bd97ff;color:#efe7ff}
 #arcadeHelp{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);width:max-content;max-width:95vw;background:#080a22ef;border:1px solid #6446aa;border-radius:16px;padding:12px 18px;text-align:center}
 #arcPrompt{display:block;color:#65f7fc;margin-bottom:6px}
 #cabinet{color:white;background:#090d21;padding:16px;width:min(700px,95vw);max-height:calc(100vh - 24px);overflow:auto;border:2px solid var(--glow);border-radius:16px;box-shadow:0 0 42px #000c}
@@ -237,6 +289,8 @@ body.insideER #c{position:fixed;bottom:0}
 </dialog>
 <div id="featurePanel" aria-live="polite"></div>
 <div id="explorerPoints">Explorer Points: 0</div>
+<div id="chat" aria-label="Chat"><div id="chatHead"><span id="chatRoom">Chat</span><button id="chatMute" type="button">Mute</button></div><div id="chatLog" aria-live="polite"></div><form id="chatForm" autocomplete="off"><input id="chatInput" maxlength="120" placeholder="Say something · Enter to send · Esc to close" autocomplete="off"></form></div>
+<div id="chatHint">Press Enter to chat</div>
 <div id="deck" hidden><div id="deckNotice"></div><div id="dashboard"><canvas id="gauges" width="1000" height="226" aria-label="Flight instruments and airport map"></canvas></div></div>
 <div id="impact"></div>
 <canvas id="radar" width="200" height="224" hidden aria-label="Traffic and airport radar"></canvas>
@@ -315,28 +369,39 @@ body.insideER #c{position:fixed;bottom:0}
 
 <div id="menu">
   <div class="panel">
-    <div class="panel-intro">
-      <div>
-        <h1>Babylon Drive</h1>
-        <p class="dim">Walk the city, enter vehicles, drive, fly or sail through a large generated world, or race an arena against five AI racers.</p>
+    <div class="hero">
+      <div class="hero-text">
+        <span class="eyebrow">Open-world sandbox</span>
+        <h1>Babylon <em>Drive</em></h1>
+        <p class="dim">Walk, drive, fly or sail a huge blocky world: resort islands, an airport, a subway, arenas, an arcade, libraries and a downtown to explore.</p>
       </div>
       <div class="brand-mark" aria-hidden="true">BD</div>
+    </div>
+    <div class="who">
+      <label>Your name<input id="nick" maxlength="16" placeholder="Player" autocomplete="off" spellcheck="false"></label>
+      <label>Room code (friends)<input id="roomCode" maxlength="16" placeholder="optional · same code = same room + chat" autocomplete="off" spellcheck="false"></label>
     </div>
 
     <div class="setting-card">
       <h3>Game mode</h3>
-      <div class="opts four" data-group data-key="mode">
-        <button data-v="open" class="on">Open world</button>
-        <button data-v="walk">Walk mode</button>
-        <button data-v="firstperson">First person</button>
-        <button data-v="rail">Train Driver</button>
-        <button data-v="race">Race arena (5 AI racers)</button>
-        <button data-v="ambulance">Ambulance response</button>
+      <div class="opts four mode-cards" data-group data-key="mode">
+        <button data-v="open" class="on">🌍 Open world</button>
+        <button data-v="walk">🚶 Walk mode</button>
+        <button data-v="firstperson">👁 First person</button>
+        <button data-v="rail">🚆 Train Driver</button>
+        <button data-v="race">🏁 Race arena</button>
+        <button data-v="ambulance">🚑 Ambulance</button>
       </div>
     </div>
 
-    <button id="startArcade">Start at Arcade</button>
-    <button id="startResort">🏝 Start at Resort</button><button id="startTown">🏙 Start in Blocktown</button><button id="startER">✚ Start at ER</button><span class="dim small">Walk up to Emergency and press E to enter Resus Bay 2. Keyboard and mouse required.</span>
+    <h3 class="sect" style="margin-bottom:10px">Quick start</h3>
+    <div class="tiles">
+      <button id="startArcade" class="tile t-arcade"><span class="ti">🕹️</span><b>Arcade</b><small>17 cabinets to play</small></button>
+      <button id="startResort" class="tile t-resort"><span class="ti">🏝</span><b>Resort islands</b><small>Explore, ferry and shells</small></button>
+      <button id="startTown" class="tile t-town"><span class="ti">🏙</span><b>Blocktown</b><small>Mall, stadium and arena</small></button>
+      <button id="startER" class="tile t-er"><span class="ti">✚</span><b>Emergency room</b><small>Resus Bay 2</small></button>
+    </div>
+    <p class="dim small" style="margin-top:8px">Walk up to Emergency and press E to enter Resus Bay 2. Keyboard and mouse required.</p>
     <p id="railNote" class="dim" hidden>River Line · Five stations and a return journey. Stop within 9 m and press E to board. Get within 2 m for a streak bonus.</p>
     <p id="homeNote" class="dim" hidden>Look for a teal door and a gold porch light. Press E at the door to explore a house, then E to leave.</p>
     <div class="settings-grid">
@@ -443,11 +508,13 @@ body.insideER #c{position:fixed;bottom:0}
     </div>
 
     <label><input id="multi" type="checkbox" checked> Auto multiplayer</label>
-    <label><input id="safeCoop" type="checkbox" checked> Safe co-op (friends only, no chat/voice)</label>
-    <p class="small dim">Shares anonymous game positions on a public relay. Cyan marks other players. Races stay solo. Safe co-op disables chat and voice. Generated maps span 16 × 16 km with five airports.</p>
-    <button id="start" class="primary">Start</button>
-    <button id="resume" class="primary" style="background:#1c2744;border-color:#33487a">Resume</button>
-    <div id="msg"></div>
+    <label><input id="safeCoop" type="checkbox" checked> Safe co-op (no chat in public rooms · use a room code to chat with friends)</label>
+    <p class="small dim">Shares anonymous game positions on a public relay. Cyan marks other players. Races stay solo. With Safe co-op on, chat only works inside a room code. There is no voice. Generated maps span 16 × 16 km with five airports.</p>
+    <div class="footbar">
+      <button id="start" class="primary">▶ Start playing</button>
+      <button id="resume" class="primary" style="background:#1c2744;border-color:#33487a">Resume</button>
+      <div id="msg"></div>
+    </div>
   </div>
 </div>
 
@@ -7606,7 +7673,8 @@ body.insideER #c{position:fixed;bottom:0}
     const type=service?'train':walking?'walk':isPlaneVehicle()?'plane':['boat','heli'].includes(vehKind)?vehKind:'car';
     const node=service?service.train.root:walking?walkRoot:carRoot;
     if(!network && $('multi').checked && game.mode!=='race'){
-      network=sharedTraffic(activeWorld+(service?'-rail':''),peerModel);
+      network=sharedTraffic(activeWorld+(service?'-rail':'')+(roomCode()?'-room-'+roomCode():''),peerModel);
+      network.onChat=m=>{if(!chatUi.muted&&chatAllowed())chatAdd(m.name,m.text);};
     }
     network?.update(now,dt,type,node);
     if(now-lastRadar<100)return;
@@ -7764,9 +7832,87 @@ body.insideER #c{position:fixed;bottom:0}
     features[button.dataset.feature]?.();
   }));
   if($('explorerPoints'))$('explorerPoints').textContent='Explorer Points: '+explorerPoints;
+  // ---------- chat ----------
+  const chatUi = { el: $('chat'), log: $('chatLog'), input: $('chatInput'), open: false, muted: false, last: 0, hintT: 0 };
+  const store = { get(k) { try { return localStorage.getItem(k) || ''; } catch { return ''; } }, set(k, v) { try { localStorage.setItem(k, v); } catch {} } };
+  $('nick').value = store.get('bdNick');
+  $('roomCode').value = store.get('bdRoom');
+  $('nick').addEventListener('input', () => store.set('bdNick', $('nick').value));
+  $('roomCode').addEventListener('input', e => { e.target.value = e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, ''); store.set('bdRoom', e.target.value); });
+  const nickName = () => $('nick').value.trim().slice(0, 16) || 'Player';
+  const roomCode = () => $('roomCode').value.trim().toLowerCase().replace(/[^a-z0-9-]/g, '').slice(0, 16);
+  // Safe co-op keeps public rooms chat-free; a room code makes a private room, which is the "friends" case.
+  const chatAllowed = () => !!roomCode() || !$('safeCoop').checked;
+  function chatAdd(name, text, cls = '') {
+    const d = document.createElement('div');
+    d.className = 'chatMsg ' + cls;
+    const b = document.createElement('b');
+    b.textContent = name;
+    d.append(b, document.createTextNode(text));
+    chatUi.log.append(d);
+    while (chatUi.log.children.length > 40) chatUi.log.firstChild.remove();
+    chatUi.log.scrollTop = chatUi.log.scrollHeight;
+    setTimeout(() => d.classList.add('old'), cls === 'sys' ? 6000 : 14000);
+  }
+  const chatSys = t => chatAdd('', t, 'sys');
+  function chatOpen() {
+    if (chatUi.open) return;
+    chatUi.open = true;
+    for (const k in held) delete held[k];
+    chatUi.el.classList.add('open');
+    $('chatRoom').textContent = roomCode() ? 'Room · ' + roomCode() : 'Public chat';
+    chatUi.log.querySelectorAll('.old').forEach(m => m.classList.remove('old'));
+    chatUi.input.value = '';
+    chatUi.input.focus();
+    chatUi.input.placeholder = chatAllowed() ? 'Say something · Enter to send · Esc to close' : 'Chat is off in public Safe co-op rooms · add a room code';
+  }
+  function chatClose() {
+    chatUi.open = false;
+    chatUi.el.classList.remove('open');
+    chatUi.input.blur();
+    chatUi.log.querySelectorAll('.chatMsg').forEach(m => m.classList.add('old'));
+  }
+  $('chatForm').addEventListener('submit', e => {
+    e.preventDefault();
+    const text = chatUi.input.value.trim();
+    chatUi.input.value = '';
+    if (!text) return chatClose();
+    const now = performance.now();
+    if (now - chatUi.last < 800) { chatSys('Slow down a little.'); return; }
+    if (!chatAllowed()) { chatSys('Chat is off in public Safe co-op rooms. Add a room code on the home screen to chat with friends.'); return chatClose(); }
+    if (!network) { chatSys('Nobody else is connected right now (solo play or a race), so nobody saw that.'); return chatClose(); }
+    chatUi.last = now;
+    network.chat(nickName(), text);
+    chatAdd(nickName(), text, 'self');
+    chatClose();
+  });
+  $('chatMute').addEventListener('click', () => {
+    chatUi.muted = !chatUi.muted;
+    $('chatMute').textContent = chatUi.muted ? 'Unmute' : 'Mute';
+    chatSys(chatUi.muted ? 'Incoming chat muted.' : 'Incoming chat on.');
+  });
+  // capture phase: while typing, no key reaches the game; Enter opens chat during play
+  addEventListener('keydown', e => {
+    if (chatUi.open) {
+      if (e.code === 'Escape') { e.preventDefault(); chatClose(); }
+      e.stopPropagation();
+      return;
+    }
+    if (e.code !== 'Enter' || !game.running || $('menu').style.display !== 'none') return;
+    if ($('cabinet').open || $('pcScreen').open || e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
+    e.preventDefault(); e.stopPropagation();
+    chatOpen();
+  }, true);
+  addEventListener('keyup', e => { if (chatUi.open) e.stopPropagation(); }, true);
+  setInterval(() => {
+    const live = game.running && $('menu').style.display === 'none';
+    if (live && !chatUi.el.classList.contains('on')) { document.body.classList.add('chatReady'); clearTimeout(chatUi.hintT); chatUi.hintT = setTimeout(() => document.body.classList.remove('chatReady'), 9000); }
+    chatUi.el.classList.toggle('on', live);
+    if (!live) { document.body.classList.remove('chatReady'); if (chatUi.open) chatClose(); }
+  }, 400);
   $('safeCoop').addEventListener('change',e=>{
     game.safeCoop=e.target.checked;
-    hudStatus(game.safeCoop?'Safe co-op on · chat and voice disabled':'Co-op sharing on · chat and voice disabled');
+    hudStatus(game.safeCoop?'Safe co-op on · chat only inside a room code':'Public co-op on · public chat is open (Enter to chat)');
   });
   $('objUrl').addEventListener('change', e => {
     const v = e.target.value.trim();

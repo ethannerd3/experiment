@@ -5,11 +5,12 @@ function sharedTraffic(room, makeModel) {
   const topic='ethannerd3/experiment/v1/'+room;
   const local=typeof BroadcastChannel==='function'?new BroadcastChannel(topic):null;
   const peers=new Map(), enc=new TextEncoder(), dec=new TextDecoder();
-  let sequence=0, last=-Infinity, socket, online=false, stopped=false, timer, retry=1500;
+  let sequence=0, chatSequence=0, last=-Infinity, socket, online=false, stopped=false, timer, retry=1500;
   function receive(raw){
     if(typeof raw!=='string'||raw.length>300)return;
     let msg;
     try{msg=JSON.parse(raw);}catch{return;}
+    if(msg&&!Array.isArray(msg)&&msg.t==='c')return receiveChat(msg);
     if(!Array.isArray(msg)||msg.length!==9)return;
     const [key,n,type,...pose]=msg;
     if(typeof key!=='string'||!/^[a-f0-9]{16}$/.test(key)||key===id||
@@ -25,6 +26,21 @@ function sharedTraffic(room, makeModel) {
     if(p.type!==type){p.node.dispose();p.node=makeModel(type);p.type=type;p.pose=null;}
     p.snap=!p.pose||Math.hypot(...pose.slice(0,3).map((v,i)=>v-p.pose[i]))>120;
     p.pose=pose;p.n=n;p.time=performance.now();
+  }
+  // Chat: short plain-text lines. Everything is length-limited, stripped of control characters, ordered per sender and
+  // rate-limited per sender; the page must render it as text only.
+  const chatSeen=new Map();
+  const clean=(t,max)=>String(t).replace(/[\u0000-\u001f\u007f\u200b-\u200f\u202a-\u202e]/g,'').trim().slice(0,max);
+  function receiveChat(m){
+    if(typeof m.k!=='string'||!/^[a-f0-9]{16}$/.test(m.k)||m.k===id||!Number.isSafeInteger(m.s)||
+       typeof m.n!=='string'||typeof m.m!=='string')return;
+    const name=clean(m.n,16),text=clean(m.m,120);
+    if(!name||!text)return;
+    const prev=chatSeen.get(m.k),now=performance.now();
+    if(prev&&(m.s<=prev.s||now-prev.t<600))return;
+    if(!prev&&chatSeen.size>=64)return;
+    chatSeen.set(m.k,{s:m.s,t:now});
+    api.onChat?.({key:m.k,name,text});
   }
   if(local)local.onmessage=e=>receive(e.data);
   function str(text){
@@ -75,8 +91,17 @@ function sharedTraffic(room, makeModel) {
     };
   }
   connect();
-  return {
+  const api={
     peers,
+    onChat:null,
+    chat(name,text){
+      name=clean(name,16);text=clean(text,120);
+      if(!name||!text)return false;
+      const raw=JSON.stringify({t:'c',k:id,s:++chatSequence,n:name,m:text});
+      local?.postMessage(raw);
+      if(online&&socket.readyState===1)send(48,[...str(topic),...enc.encode(raw)]);
+      return true;
+    },
     get status(){return (online?'Online':local?'Local':'Solo')+' · '+(1+peers.size)+' player'+(peers.size?'s':'');},
     update(now,dt,type,node){
       if(now-last>=125){
@@ -103,4 +128,5 @@ function sharedTraffic(room, makeModel) {
       peers.clear();
     }
   };
+  return api;
 }
