@@ -497,6 +497,7 @@ body.insideER #c{position:fixed;bottom:0}
   sun.orthoLeft = -120; sun.orthoRight = 120; sun.orthoTop = 120; sun.orthoBottom = -120;
   sun.shadowMinZ = 1; sun.shadowMaxZ = 500;
   const shadowGen = new BABYLON.ShadowGenerator(1024, sun);
+  shadowGen.getShadowMap().refreshRate = 2;   // the sun never moves, so half-rate shadows are indistinguishable
   shadowGen.usePercentageCloserFiltering = true;
   shadowGen.setDarkness(0.4);
   shadowGen.autoUpdateExtends = false;
@@ -3745,6 +3746,20 @@ body.insideER #c{position:fixed;bottom:0}
     finishDetails();
     spawnTraffic(rnd);
     spawnPedestrians(rnd);
+    applyDistanceCulling();
+  }
+
+  // Small things (cars, people, lamps, trim) are invisible from far away anyway, so stop drawing them there.
+  // Babylon's LOD with a null mesh hides a mesh beyond a camera distance, which cuts thousands of draw calls.
+  function applyDistanceCulling() {
+    for (const m of world.getChildMeshes(false)) {
+      if (!m.getTotalVertices || m.getTotalVertices() === 0 || m.thinInstanceCount > 0) continue;
+      if (m.name === 'ground' || m.name.indexOf('river') >= 0 || m.name.indexOf('sky') >= 0) continue;
+      const r = m.getBoundingInfo().boundingSphere.radiusWorld;
+      if (r < 2.5) m.addLODLevel(170, null);
+      else if (r < 6) m.addLODLevel(380, null);
+      else if (r < 14) m.addLODLevel(900, null);
+    }
   }
 
   function addPond(x, z, r, parent) {
@@ -7900,9 +7915,20 @@ body.insideER #c{position:fixed;bottom:0}
   syncFlightControls();
   hudStatus('Choose a mode and press Start.');
   applyEnv();
+  // Adaptive resolution: on a slow GPU render fewer pixels instead of dropping frames.
+  let govT = 0, govFrames = 0, govLevel = 1;
   let last = performance.now();
   engine.runRenderLoop(() => {
     const now = performance.now();
+    govFrames++;
+    if (now - govT > 2500) {
+      const fps = govFrames * 1000 / (now - govT);
+      govT = now; govFrames = 0;
+      if (game.running) {
+        if (fps < 26 && govLevel < 2) { govLevel = Math.min(2, govLevel + 0.25); engine.setHardwareScalingLevel(govLevel); }
+        else if (fps > 58 && govLevel > 1) { govLevel = Math.max(1, govLevel - 0.25); engine.setHardwareScalingLevel(govLevel); }
+      }
+    }
     const dt = Math.min(0.05, (now - last) / 1000);
     last = now;
     const t = now / 1000;
