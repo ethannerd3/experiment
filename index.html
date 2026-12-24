@@ -225,7 +225,7 @@ body.insideER #c{position:fixed;bottom:0}
   W/S walk · A/D turn · Z/X sidestep <button id="arcExit">Exit to city</button>
 </div>
 <dialog id="pcScreen" aria-label="Library computer">
-  <header><strong id="pcTitle">Library computer</strong><span><button data-pc="win7">Windows 7</button><button data-pc="haha">haha</button></span></header>
+  <header><strong id="pcTitle">Library computer</strong><span><button data-pc="os">Windows 7</button><button data-pc="haha">haha</button><button data-pc="win7">Online Win7 sim</button></span></header>
   <div id="pcBlock" style="display:none;flex-direction:column;align-items:center;justify-content:center;gap:14px;height:min(70vh,600px);background:linear-gradient(135deg,#0a3d78,#1d82c8,#0a2a55);text-align:center;padding:20px"><div style="font-size:64px">🖥️</div><h2 style="margin:0">Windows 7 simulator</h2><p style="max-width:460px;margin:0">This site can't be shown inside the game, so it opens in its own tab. Come back here when you are done.</p><a id="pcLaunch" target="_blank" rel="noopener noreferrer" style="background:#38bdf8;color:#04121f;padding:12px 24px;border-radius:10px;font-weight:800;font-size:16px;text-decoration:none">Launch Windows 7</a></div>
   <iframe id="pcFrame" title="Library computer screen" allow="fullscreen; clipboard-write" allowfullscreen sandbox="allow-scripts allow-same-origin allow-popups allow-forms allow-pointer-lock"></iframe>
   <footer><span class="small">Pick a program above. Esc leaves the computer.</span><a id="pcOpen" target="_blank" rel="noopener noreferrer">Open in a new tab</a><button id="pcClose">Leave computer</button></footer>
@@ -6304,10 +6304,11 @@ body.insideER #c{position:fixed;bottom:0}
 
   // ---------- public library: stacks of readable books and a computer lab that opens a Windows 7 simulator or the haha page ----------
   const PC_SITES={
-    win7:{label:'Windows 7',url:'https://win7simu.visnalize.com/',note:'Windows 7 simulator',embed:false},
+    os:{label:'Windows 7',url:'win7.html',note:'Blocktown Windows 7',embed:true},
+    win7:{label:'Windows 7',url:'https://win7simu.visnalize.com/',note:'online Windows 7 simulator',embed:false},
     haha:{label:'haha',url:'https://milottc.github.io/haha/',note:'milottc.github.io/haha',embed:true}
   };
-  function openLibraryPC(site='win7'){
+  function openLibraryPC(site='os'){
     const dlg=$('pcScreen'),frame=$('pcFrame'),s=PC_SITES[site]||PC_SITES.win7;
     for(const k in held)delete held[k];
     $('pcTitle').textContent='Library computer · '+s.note;
@@ -6457,7 +6458,7 @@ body.insideER #c{position:fixed;bottom:0}
       it('monitor',.12,1.1,1.7,x+.3,1.55,z,'#111827');
       const pl=BABYLON.MeshBuilder.CreatePlane('pcScreenFace',{width:1.55,height:.96},scene);pl.parent=r.root;pl.position.set(x+.23,1.58,z);pl.rotation.y=Math.PI/2;pl.material=labMat;
       it('pc chair',.6,.9,.6,x-1.6,.45,z,'#1e3a8a');
-      r.spots.push({x:x-1.6,z,r:2.2,label:'Use the computer',msg:'',act:()=>{openLibraryPC('win7');},points:5,reward:'Computer lab'});
+      r.spots.push({x:x-1.6,z,r:2.2,label:'Use the computer',msg:'',act:()=>{openLibraryPC('os');},points:5,reward:'Computer lab'});
     }
     marquee(r.root,'COMPUTER LAB',HX-.4,4.4,5,6,.9,'#7dd3fc').rotation.y=-Math.PI/2;
     // kids' story corner
