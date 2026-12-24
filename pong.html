@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Neon Pong</title>
+<style>
+html,body{height:100%;margin:0;background:#0a0c1c;color:#e8ebff;font-family:system-ui,Arial,sans-serif;overflow:hidden}
+body{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;-webkit-user-select:none;user-select:none}
+canvas{max-width:96vw;max-height:calc(100vh - 56px);border-radius:10px;background:#050714;box-shadow:0 0 0 2px #22d3ee,0 0 30px #22d3ee55;touch-action:none}
+#hud{font:700 15px ui-monospace,monospace;color:#22d3ee;letter-spacing:.04em}
+</style></head><body>
+<div id="hud"></div>
+<canvas id="c" width="640" height="400"></canvas>
+<script>
+(()=>{'use strict';
+const $=id=>document.getElementById(id),hud=$('hud');
+const best=(k,v)=>{try{if(v!==undefined&&v>(+localStorage.getItem(k)||0))localStorage.setItem(k,v);return +localStorage.getItem(k)||0}catch{return 0}};
+
+const c=$('c'),g=c.getContext('2d');
+let py=170,ay=170,bx,by,vx,vy,ps=0,as=0,state='ready',up=0,dn=0,flash=0;
+function serve(dir){bx=320;by=200;const a=(Math.random()-.5)*.8;vx=Math.cos(a)*290*dir;vy=Math.sin(a)*290}
+function reset(){ps=as=0;py=ay=170;serve(1);state='play'}
+function update(dt){
+  py+=(dn-up)*340*dt;py=Math.max(0,Math.min(320,py));
+  const target=by-40,diff=target-ay;ay+=Math.max(-250*dt,Math.min(250*dt,diff));ay=Math.max(0,Math.min(320,ay));
+  bx+=vx*dt;by+=vy*dt;
+  if(by<6){by=6;vy=Math.abs(vy)}if(by>394){by=394;vy=-Math.abs(vy)}
+  if(vx<0&&bx<34&&bx>18&&by>py-6&&by<py+86){bx=34;const r=(by-py-40)/40;vx=Math.min(620,-vx*1.06);vy=r*260;flash=.1}
+  if(vx>0&&bx>606&&bx<622&&by>ay-6&&by<ay+86){bx=606;const r=(by-ay-40)/40;vx=-Math.min(620,vx*1.04);vy=r*240;flash=.1}
+  if(bx<-10){as++;check(1)}if(bx>650){ps++;check(-1)}
+}
+function check(dir){if(ps>=7||as>=7){state='over';best('pong',ps)}else serve(dir)}
+function draw(){
+  g.fillStyle='#050714';g.fillRect(0,0,640,400);
+  g.fillStyle='#16204a';for(let y=0;y<400;y+=24)g.fillRect(318,y,4,12);
+  g.fillStyle='#22d3ee';g.fillRect(18,py,12,80);g.fillStyle='#f472b6';g.fillRect(610,ay,12,80);
+  g.fillStyle=flash>0?'#fff':'#fde68a';g.fillRect((bx||320)-6,(by||200)-6,12,12);
+  g.font='700 42px ui-monospace,monospace';g.textAlign='center';g.fillStyle='#22d3ee88';g.fillText(ps,250,56);g.fillStyle='#f472b688';g.fillText(as,390,56);
+  hud.textContent='FIRST TO 7 · W/S or ↑/↓ or mouse · BEST WINS '+best('pong');
+  if(state!=='play'){g.fillStyle='#000a';g.fillRect(0,0,640,400);g.fillStyle='#fff';g.font='700 30px system-ui';
+    g.fillText(state==='over'?(ps>as?'You win!':'CPU wins'):'NEON PONG',320,190);g.font='16px system-ui';g.fillText('Click or press Space to play',320,225)}
+}
+let last=0;function loop(t){requestAnimationFrame(loop);const dt=Math.min(.05,(t-last)/1000);last=t;if(state==='play'){update(dt);flash-=dt}draw()}
+addEventListener('keydown',e=>{if(e.code==='ArrowUp'||e.code==='KeyW')up=1;if(e.code==='ArrowDown'||e.code==='KeyS')dn=1;if(e.code==='Space'&&state!=='play')reset();if(/Arrow|Space/.test(e.code))e.preventDefault()});
+addEventListener('keyup',e=>{if(e.code==='ArrowUp'||e.code==='KeyW')up=0;if(e.code==='ArrowDown'||e.code==='KeyS')dn=0});
+c.addEventListener('pointermove',e=>{const r=c.getBoundingClientRect();py=Math.max(0,Math.min(320,(e.clientY-r.top)/r.height*400-40))});
+c.addEventListener('pointerdown',()=>{if(state!=='play')reset()});
+requestAnimationFrame(t=>{last=t;loop(t)});
+
+})();
+</script></body></html>

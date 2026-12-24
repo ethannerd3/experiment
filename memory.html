@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Memory Match</title>
+<style>
+html,body{height:100%;margin:0;background:#0a0c1c;color:#e8ebff;font-family:system-ui,Arial,sans-serif;overflow:hidden}
+body{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;-webkit-user-select:none;user-select:none}
+canvas{max-width:96vw;max-height:calc(100vh - 56px);border-radius:10px;background:#050714;box-shadow:0 0 0 2px #c084fc,0 0 30px #c084fc55;touch-action:none}
+#hud{font:700 15px ui-monospace,monospace;color:#c084fc;letter-spacing:.04em}
+</style></head><body>
+<div id="hud"></div>
+<canvas id="c" width="480" height="480"></canvas>
+<script>
+(()=>{'use strict';
+const $=id=>document.getElementById(id),hud=$('hud');
+const best=(k,v)=>{try{if(v!==undefined&&v>(+localStorage.getItem(k)||0))localStorage.setItem(k,v);return +localStorage.getItem(k)||0}catch{return 0}};
+
+const c=$('c'),g=c.getContext('2d'),icons=['🚗','✈️','🚁','🚆','⛵','🏝️','🐶','🐱'];
+let cards,first=null,lock=false,moves=0,pairs=0,t0=0,done=0,state='ready';
+function reset(){const d=[...icons,...icons].map((v,i)=>({v,up:false,ok:false,r:Math.random()})).sort((a,b)=>a.r-b.r);cards=d;first=null;lock=false;moves=pairs=0;t0=performance.now();done=0;state='play'}
+function draw(){
+  g.fillStyle='#050714';g.fillRect(0,0,480,480);
+  if(cards)cards.forEach((k,i)=>{const x=12+(i%4)*117,y=12+Math.floor(i/4)*117;
+    g.fillStyle=k.ok?'#14532d':k.up?'#312e81':'#4c1d95';g.fillRect(x,y,105,105);
+    g.strokeStyle='#c084fc';g.lineWidth=2;g.strokeRect(x+1,y+1,103,103);
+    if(k.up||k.ok){g.font='56px system-ui';g.textAlign='center';g.textBaseline='middle';g.fillText(k.v,x+52,y+56)}
+    else{g.fillStyle='#c084fc55';g.font='700 40px system-ui';g.textAlign='center';g.textBaseline='middle';g.fillText('?',x+52,y+54)}});
+  const sec=state==='play'?((performance.now()-t0)/1000)|0:done;
+  hud.textContent='MOVES '+moves+'   TIME '+sec+'s   BEST '+(best('memory')?(1000-best('memory'))+' moves':'—');
+  if(state!=='play'){g.fillStyle='#000a';g.fillRect(0,0,480,480);g.fillStyle='#fff';g.textAlign='center';g.textBaseline='alphabetic';g.font='700 28px system-ui';
+    g.fillText(state==='over'?'Cleared in '+moves+' moves!':'MEMORY MATCH',240,225);g.font='16px system-ui';g.fillText('Click to play',240,258)}
+  requestAnimationFrame(draw)
+}
+c.addEventListener('pointerdown',e=>{
+  if(state!=='play'){reset();return}if(lock)return;
+  const r=c.getBoundingClientRect(),px=(e.clientX-r.left)/r.width*480,py=(e.clientY-r.top)/r.height*480;
+  const col=Math.floor((px-12)/117),row=Math.floor((py-12)/117);if(col<0||col>3||row<0||row>3)return;
+  const k=cards[row*4+col];if(k.up||k.ok)return;k.up=true;
+  if(!first){first=k;return}
+  moves++;
+  if(first.v===k.v){first.ok=k.ok=true;first.up=k.up=false;first=null;if(++pairs===8){state='over';done=((performance.now()-t0)/1000)|0;best('memory',1000-moves)}}
+  else{lock=true;const a=first;first=null;setTimeout(()=>{a.up=k.up=false;lock=false},700)}
+});
+draw();
+
+})();
+</script></body></html>

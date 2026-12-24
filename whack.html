@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Whack-a-Block</title>
+<style>
+html,body{height:100%;margin:0;background:#0a0c1c;color:#e8ebff;font-family:system-ui,Arial,sans-serif;overflow:hidden}
+body{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;-webkit-user-select:none;user-select:none}
+canvas{max-width:96vw;max-height:calc(100vh - 56px);border-radius:10px;background:#050714;box-shadow:0 0 0 2px #fb923c,0 0 30px #fb923c55;touch-action:none}
+#hud{font:700 15px ui-monospace,monospace;color:#fb923c;letter-spacing:.04em}
+</style></head><body>
+<div id="hud"></div>
+<canvas id="c" width="480" height="480"></canvas>
+<script>
+(()=>{'use strict';
+const $=id=>document.getElementById(id),hud=$('hud');
+const best=(k,v)=>{try{if(v!==undefined&&v>(+localStorage.getItem(k)||0))localStorage.setItem(k,v);return +localStorage.getItem(k)||0}catch{return 0}};
+
+const c=$('c'),g=c.getContext('2d');
+let holes=[],score=0,time=0,state='ready',lastT=0,spawn=0,hit=[];
+function reset(){holes=Array.from({length:9},()=>({up:0,ttl:0,kind:0}));score=0;time=30;spawn=0;state='play';hit=[]}
+function pos(i){return [96+(i%3)*144,150+Math.floor(i/3)*130]}
+function draw(){
+  g.fillStyle='#050714';g.fillRect(0,0,480,480);
+  holes.forEach((h,i)=>{const [x,y]=pos(i);
+    g.fillStyle='#1f1308';g.beginPath();g.ellipse(x,y+26,50,16,0,0,7);g.fill();
+    if(h.up>0){const k=Math.min(1,h.up),by=y+26-60*k;g.save();g.beginPath();g.rect(x-50,y-60,100,86);g.clip();
+      g.fillStyle=h.kind?'#ef4444':'#fb923c';g.fillRect(x-30,by,60,60);g.fillStyle='#fff';g.fillRect(x-18,by+14,10,12);g.fillRect(x+8,by+14,10,12);
+      g.fillStyle='#111';g.fillRect(x-14,by+18,5,6);g.fillRect(x+12,by+18,5,6);g.restore()}
+    g.fillStyle='#6b3f14';g.beginPath();g.ellipse(x,y+26,50,12,0,0,Math.PI);g.fill()});
+  hit.forEach(h=>{g.fillStyle=h.c;g.font='700 22px system-ui';g.textAlign='center';g.fillText(h.t,h.x,h.y-(1-h.l)*30);});
+  hud.textContent='SCORE '+score+'   TIME '+Math.max(0,Math.ceil(time))+'   BEST '+best('whack')+'   (avoid the red ones)';
+  if(state!=='play'){g.fillStyle='#000a';g.fillRect(0,0,480,480);g.fillStyle='#fff';g.textAlign='center';g.font='700 28px system-ui';
+    g.fillText(state==='over'?'Time! Score '+score:'WHACK-A-BLOCK',240,225);g.font='16px system-ui';g.fillText('Click to play',240,258)}
+}
+function loop(t){requestAnimationFrame(loop);const dt=Math.min(.05,(t-lastT)/1000);lastT=t;
+  if(state==='play'){time-=dt;spawn-=dt;
+    if(spawn<=0){const f=holes.filter(h=>h.ttl<=0&&h.up<=0);if(f.length){const h=f[Math.floor(Math.random()*f.length)];h.ttl=Math.max(.5,1.1-(30-time)*.02);h.kind=Math.random()<.2?1:0;h.up=.01}spawn=Math.max(.3,.7-(30-time)*.012)}
+    holes.forEach(h=>{if(h.ttl>0){h.ttl-=dt;h.up=Math.min(1,h.up+dt*8)}else if(h.up>0)h.up-=dt*6});
+    hit.forEach(h=>h.l-=dt*1.6);hit=hit.filter(h=>h.l>0);
+    if(time<=0){state='over';best('whack',score)}}
+  draw()}
+c.addEventListener('pointerdown',e=>{if(state!=='play'){reset();return}
+  const r=c.getBoundingClientRect(),px=(e.clientX-r.left)/r.width*480,py=(e.clientY-r.top)/r.height*480;
+  holes.forEach((h,i)=>{const [x,y]=pos(i);if(h.up>.3&&Math.abs(px-x)<40&&py>y-40&&py<y+30){h.ttl=0;h.up=.29;if(h.kind){score=Math.max(0,score-5);hit.push({x,y:y-20,l:1,t:'-5',c:'#f87171'})}else{score++;hit.push({x,y:y-20,l:1,t:'+1',c:'#86efac'})}}})});
+requestAnimationFrame(t=>{lastT=t;loop(t)});
+
+})();
+</script></body></html>

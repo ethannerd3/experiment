@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Blocktown Win7</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+*{box-sizing:border-box;user-select:none}
+html,body{margin:0;height:100%;overflow:hidden;font:13px "Segoe UI",system-ui,sans-serif;color:#fff}
+#desk{position:absolute;inset:0 0 40px 0;background:radial-gradient(ellipse at 30% 20%,#47b6ff 0,#1e7bd0 35%,#0a3f86 70%,#06214a 100%)}
+#desk:before{content:"";position:absolute;inset:0;background:conic-gradient(from 200deg at 55% 60%,transparent,rgba(255,255,255,.12),transparent 25%,rgba(255,255,255,.08),transparent 60%);}
+.icon{position:absolute;width:76px;text-align:center;padding:6px 2px;border:1px solid transparent;border-radius:3px;cursor:default;text-shadow:0 1px 3px #000}
+.icon:hover,.icon.sel{background:rgba(255,255,255,.18);border-color:rgba(255,255,255,.4)}
+.icon .g{font-size:34px;line-height:40px}
+.win{position:absolute;min-width:240px;min-height:140px;background:rgba(120,180,235,.75);border:1px solid #0d3b6e;border-radius:7px;box-shadow:0 8px 28px rgba(0,0,0,.55),inset 0 0 0 1px rgba(255,255,255,.45);display:flex;flex-direction:column;padding:0 6px 6px;backdrop-filter:blur(4px)}
+.win.active{background:rgba(95,165,235,.88)}
+.tb{height:28px;display:flex;align-items:center;gap:6px;cursor:move;color:#000;text-shadow:0 0 8px #fff,0 0 3px #fff;font-weight:600}
+.tb span.t{flex:1;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.tb button{width:26px;height:18px;border:1px solid #234;border-radius:3px;background:linear-gradient(#e8eef6,#b4c4d8);cursor:pointer;font-size:11px;padding:0;color:#000}
+.tb button.x{width:42px;background:linear-gradient(#f0a89c,#c8412c);color:#fff;font-weight:700}
+.body{flex:1;background:#fff;color:#000;border:1px solid #6f8fb8;overflow:hidden;display:flex;flex-direction:column;user-select:text}
+.body textarea{flex:1;border:0;outline:0;resize:none;padding:6px;font:14px Consolas,monospace}
+.body iframe{flex:1;border:0;width:100%}
+#bar{position:absolute;left:0;right:0;bottom:0;height:40px;background:linear-gradient(rgba(150,200,245,.85),rgba(40,90,150,.92));border-top:1px solid rgba(255,255,255,.55);display:flex;align-items:center;gap:4px;padding:0 4px;backdrop-filter:blur(6px)}
+#start{width:46px;height:40px;margin-left:2px;border:0;border-radius:50%;background:radial-gradient(circle at 40% 35%,#8fe3ff,#1a7ad6 60%,#0a3f86);box-shadow:0 0 8px #000a,inset 0 0 6px #fff9;cursor:pointer;font-size:20px;color:#fff;margin-top:-4px}
+.task{height:32px;min-width:120px;max-width:170px;padding:0 10px;border:1px solid rgba(255,255,255,.4);border-radius:3px;background:rgba(255,255,255,.18);color:#fff;text-align:left;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;cursor:pointer}
+.task.active{background:rgba(255,255,255,.4)}
+#clock{margin-left:auto;padding:0 10px;text-align:center;line-height:1.15;font-size:12px}
+#menu{position:absolute;left:2px;bottom:42px;width:330px;border:1px solid #0d3b6e;border-radius:6px;background:rgba(40,100,170,.92);box-shadow:0 8px 24px #000a;display:none;padding:6px;backdrop-filter:blur(6px)}
+#menu.open{display:block}
+#menu .item{padding:8px 10px;border-radius:3px;cursor:pointer;display:flex;gap:10px;align-items:center}
+#menu .item:hover{background:rgba(255,255,255,.28)}
+#menu hr{border:0;border-top:1px solid rgba(255,255,255,.3);margin:4px 0}
+.calc{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;padding:6px;background:#dde7f2;flex:1}
+.calc .scr{grid-column:1/5;background:#fff;border:1px solid #789;text-align:right;font:26px Consolas,monospace;padding:4px 8px;min-height:44px;overflow:hidden}
+.calc button{font:16px "Segoe UI";border:1px solid #789;border-radius:3px;background:linear-gradient(#fafcff,#cfdbe9);cursor:pointer}
+.calc button:active{background:#b6c9e0}
+.paintTools{display:flex;gap:4px;padding:4px;background:#dde7f2;align-items:center}
+.paintTools i{width:20px;height:20px;border:1px solid #234;cursor:pointer;display:inline-block}
+.paint canvas{background:#fff;flex:1;cursor:crosshair;width:100%}
+.shut{position:absolute;inset:0;background:#000;display:none;align-items:center;justify-content:center;font-size:22px;z-index:99;flex-direction:column;gap:12px}
+</style></head>
+<body>
+<div id="desk"></div>
+<div id="menu"></div>
+<div id="bar"><button id="start" title="Start">⊞</button><div id="tasks" style="display:flex;gap:4px"></div><div id="clock"></div></div>
+<div class="shut" id="shut"><div>Shutting down…</div><button id="wake" style="padding:8px 18px;cursor:pointer">Power on</button></div>
+<script>
+const $=(s,r=document)=>r.querySelector(s);
+const desk=$('#desk'),tasks=$('#tasks'),menu=$('#menu');
+let z=10,wins=[],active=null;
+const apps={
+  haha:{name:'haha',glyph:'😂',open:()=>frame('haha','https://milottc.github.io/haha/',760,480)},
+  notepad:{name:'Notepad',glyph:'📝',open:()=>notepad()},
+  calc:{name:'Calculator',glyph:'🧮',open:()=>calc()},
+  paint:{name:'Paint',glyph:'🎨',open:()=>paint()},
+  books:{name:'Library Catalog',glyph:'📚',open:()=>catalog()},
+  sim:{name:'Windows 7 Simulator (new tab)',glyph:'🪟',open:()=>window.open('https://win7simu.visnalize.com/','_blank','noopener')},
+  about:{name:'About this PC',glyph:'ℹ️',open:()=>about()}
+};
+const iconList=['haha','notepad','calc','paint','books','sim'];
+iconList.forEach((k,i)=>{
+  const d=document.createElement('div');d.className='icon';d.style.left=(12+Math.floor(i/6)*86)+'px';d.style.top=(12+(i%6)*88)+'px';
+  d.innerHTML='<div class="g">'+apps[k].glyph+'</div>'+apps[k].name.replace(' (new tab)','');
+  d.onclick=()=>{document.querySelectorAll('.icon').forEach(e=>e.classList.remove('sel'));d.classList.add('sel');};
+  d.ondblclick=()=>apps[k].open();
+  desk.appendChild(d);
+});
+desk.onmousedown=e=>{if(e.target===desk){document.querySelectorAll('.icon').forEach(x=>x.classList.remove('sel'));menu.classList.remove('open');}};
+function mkWin(title,w,h,bodyEl){
+  const el=document.createElement('div');el.className='win';
+  el.style.cssText+='width:'+w+'px;height:'+h+'px;left:'+(80+wins.length*28)%260+'px;top:'+(30+wins.length*24)%140+'px';
+  el.innerHTML='<div class="tb"><span class="t"></span><button class="mn">–</button><button class="mx">□</button><button class="x">✕</button></div><div class="body"></div>';
+  el.querySelector('.t').textContent=title;el.querySelector('.body').appendChild(bodyEl);
+  desk.appendChild(el);
+  const rec={el,title,min:false,max:false,btn:document.createElement('button')};
+  rec.btn.className='task';rec.btn.textContent=title;rec.btn.onclick=()=>{if(rec.min){rec.min=false;el.style.display='flex';focus(rec);}else if(active===rec){rec.min=true;el.style.display='none';active=null;sync();}else focus(rec);};
+  tasks.appendChild(rec.btn);wins.push(rec);
+  el.onmousedown=()=>focus(rec);
+  const tb=el.querySelector('.tb');let drag=null;
+  tb.onmousedown=e=>{if(e.target.tagName==='BUTTON'||rec.max)return;drag=[e.clientX-el.offsetLeft,e.clientY-el.offsetTop];e.preventDefault();};
+  addEventListener('mousemove',e=>{if(drag){el.style.left=(e.clientX-drag[0])+'px';el.style.top=Math.max(0,e.clientY-drag[1])+'px';}});
+  addEventListener('mouseup',()=>drag=null);
+  tb.ondblclick=()=>toggleMax();
+  const toggleMax=()=>{rec.max=!rec.max;if(rec.max){rec.prev=[el.style.left,el.style.top,el.style.width,el.style.height];el.style.left=el.style.top='0';el.style.width='100%';el.style.height='100%';}else{[el.style.left,el.style.top,el.style.width,el.style.height]=rec.prev;}};
+  el.querySelector('.mx').onclick=toggleMax;
+  el.querySelector('.mn').onclick=()=>{rec.min=true;el.style.display='none';active=null;sync();};
+  el.querySelector('.x').onclick=()=>{el.remove();rec.btn.remove();wins=wins.filter(x=>x!==rec);if(active===rec)active=null;sync();};
+  focus(rec);return rec;
+}
+function focus(rec){active=rec;rec.el.style.zIndex=++z;sync();}
+function sync(){wins.forEach(r=>{r.el.classList.toggle('active',r===active);r.btn.classList.toggle('active',r===active);});}
+function frame(title,url,w,h){const f=document.createElement('iframe');f.src=url;f.allow='fullscreen';return mkWin(title,w,h,f);}
+function notepad(){
+  const t=document.createElement('textarea');t.value=localStorage.getItem('win7note')||'Welcome to the Blocktown Public Library computer lab.\n\nType here. Your note is saved in this browser.';
+  t.oninput=()=>localStorage.setItem('win7note',t.value);t.spellcheck=false;mkWin('Untitled - Notepad',460,320,t);
+}
+function calc(){
+  const c=document.createElement('div');c.className='calc';c.innerHTML='<div class="scr">0</div>';
+  const scr=c.firstChild;let a=null,op=null,cur='0',fresh=true;
+  const keys=['C','±','%','÷','7','8','9','×','4','5','6','−','1','2','3','+','0','.','⌫','='];
+  const ev=(x,o,y)=>o==='+'?x+y:o==='−'?x-y:o==='×'?x*y:y===0?NaN:x/y;
+  const show=()=>scr.textContent=cur;
+  keys.forEach(k=>{const b=document.createElement('button');b.textContent=k;b.onclick=()=>{
+    if(/\d/.test(k)){cur=fresh||cur==='0'?k:cur+k;fresh=false;}
+    else if(k==='.'){if(!cur.includes('.')){cur+=fresh?'0.':'.';fresh=false;}}
+    else if(k==='C'){a=op=null;cur='0';fresh=true;}
+    else if(k==='⌫'){cur=cur.length>1?cur.slice(0,-1):'0';}
+    else if(k==='±'){cur=String(-parseFloat(cur));}
+    else if(k==='%'){cur=String(parseFloat(cur)/100);}
+    else if(k==='='){if(op!==null){cur=String(+ev(a,op,parseFloat(cur)).toPrecision(12));op=null;a=null;fresh=true;}}
+    else{if(op!==null&&!fresh)cur=String(+ev(a,op,parseFloat(cur)).toPrecision(12));a=parseFloat(cur);op=k;fresh=true;}
+    show();};c.appendChild(b);});
+  mkWin('Calculator',250,330,c);
+}
+function paint(){
+  const w=document.createElement('div');w.className='paint';w.style.cssText='display:flex;flex-direction:column;flex:1';
+  const tools=document.createElement('div');tools.className='paintTools';
+  let col='#000',size=4;
+  ['#000','#e11d48','#f59e0b','#16a34a','#2563eb','#7c3aed','#ffffff'].forEach(c=>{const i=document.createElement('i');i.style.background=c;i.onclick=()=>col=c;tools.appendChild(i);});
+  const sz=document.createElement('input');sz.type='range';sz.min=1;sz.max=30;sz.value=4;sz.oninput=()=>size=+sz.value;tools.appendChild(sz);
+  const clr=document.createElement('button');clr.textContent='Clear';tools.appendChild(clr);
+  const cv=document.createElement('canvas');cv.width=640;cv.height=400;w.append(tools,cv);
+  const ctx=cv.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,640,400);ctx.lineCap='round';
+  clr.onclick=()=>{ctx.fillStyle='#fff';ctx.fillRect(0,0,640,400);};
+  let down=false;const pos=e=>{const r=cv.getBoundingClientRect();return [(e.clientX-r.left)*cv.width/r.width,(e.clientY-r.top)*cv.height/r.height];};
+  cv.onmousedown=e=>{down=true;const [x,y]=pos(e);ctx.beginPath();ctx.moveTo(x,y);};
+  cv.onmousemove=e=>{if(!down)return;const [x,y]=pos(e);ctx.strokeStyle=col;ctx.lineWidth=size;ctx.lineTo(x,y);ctx.stroke();};
+  addEventListener('mouseup',()=>down=false);
+  mkWin('Untitled - Paint',520,420,w);
+}
+function catalog(){
+  const d=document.createElement('div');d.style.cssText='padding:10px;overflow:auto;color:#000';
+  d.innerHTML='<h3 style="margin:0 0 8px">Blocktown Public Library · Catalog</h3><input id="q" placeholder="Search titles…" style="width:100%;padding:6px;margin-bottom:8px"><div id="res"></div>';
+  const books=['Moby-Dick','Alice in Wonderland','Pride and Prejudice','Treasure Island','The Voyage of the Beagle','Relativity','Ancient Rome in 10 Maps','The Age of Sail','How Cities Grew','Flight: The First Century',"Grimm's Fairy Tales","Aesop's Fables",'Sherlock Holmes','The Jungle Book','The Little Block That Could','Goodnight, Blocktown'];
+  const shelf=t=>/Moby|Alice|Pride|Treasure/.test(t)?'Fiction':/Beagle|Relativity/.test(t)?'Science':/Rome|Sail|Cities|Flight/.test(t)?'History':/Block|Goodnight/.test(t)?'Kids':'Classics wall';
+  const draw=()=>{const q=d.querySelector('#q').value.toLowerCase();d.querySelector('#res').innerHTML=books.filter(b=>b.toLowerCase().includes(q)).map(b=>'<div style="padding:4px 0;border-bottom:1px solid #dde">'+b+' <span style="float:right;color:#567">'+shelf(b)+'</span></div>').join('')||'No matches.';};
+  d.querySelector('#q').oninput=draw;draw();mkWin('Library Catalog',420,360,d);
+}
+function about(){const d=document.createElement('div');d.style.cssText='padding:14px;color:#000';d.innerHTML='<h3 style="margin-top:0">Blocktown Windows 7</h3><p>A tiny Windows 7 style desktop that runs inside the game. Try haha, Notepad, Calculator or Paint.</p><p>Want the full online simulator? Use the “Windows 7 Simulator” icon: it opens in a new tab.</p>';mkWin('About this PC',380,220,d);}
+// start menu
+menu.innerHTML=['haha','notepad','calc','paint','books','sim','about'].map(k=>'<div class="item" data-k="'+k+'"><span style="font-size:22px">'+apps[k].glyph+'</span>'+apps[k].name+'</div>').join('')+'<hr><div class="item" data-k="off"><span style="font-size:22px">⏻</span>Shut down</div>';
+menu.onclick=e=>{const it=e.target.closest('.item');if(!it)return;menu.classList.remove('open');if(it.dataset.k==='off'){$('#shut').style.display='flex';return;}apps[it.dataset.k].open();};
+$('#start').onclick=e=>{e.stopPropagation();menu.classList.toggle('open');};
+document.addEventListener('mousedown',e=>{if(!e.target.closest('#menu')&&e.target.id!=='start')menu.classList.remove('open');});
+$('#wake').onclick=()=>$('#shut').style.display='none';
+const tick=()=>{const d=new Date();$('#clock').innerHTML=d.toLocaleTimeString([], {hour:'numeric',minute:'2-digit'})+'<br>'+d.toLocaleDateString();};
+tick();setInterval(tick,15000);
+setTimeout(()=>about(),400);
+</script></body></html>
