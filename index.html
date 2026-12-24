@@ -3538,6 +3538,87 @@ body.insideER #c{position:fixed;bottom:0}
     }
   }
 
+
+  // ---------- downtown civic blocks: libraries, arenas, stadium, mall, market, pet store ----------
+  // Each entry replaces one ordinary block (36 m square) and reuses an interior that already exists.
+  function downtownCivic(){
+    const W=world;
+    const door=(x,z,w,h)=>{part('door',w,h,.3,x,h/2,z,mat('#7dc4e0',.7),W);part('doorFrame',w+.8,.5,.5,x,h+.25,z,mat('#374151',.1),W);};
+    const lot=(cx,cz,col='#9aa0a6')=>part('civicPlot',BLOCK-2,.3,BLOCK-2,cx,.15,cz,mat(col,.03),W);
+    const tree=(x,z)=>{part('trunk',.7,2,.7,x,1,z,mat('#6b4a2f',.05),W);part('crown',3,3,3,x,3.5,z,mat('#2f7a35',.05),W);addCollider(x,z,.9,.9,4);};
+    const enter=(x,z,d,label,open)=>places.push({x,z:z+d/2+5,r:7,label,walkerOnly:true,open});
+    const out=(x,z,d,text)=>({x,z:z+d/2+7,h:0,text});
+    const sign=(text,x,y,z,w,color)=>marquee(W,text,x,y,z,w,2.6,color,true);
+    const lib=(name,w,d,h,brick)=>(cx,cz)=>{
+      lot(cx,cz,'#b9b2a3');
+      box(name,w,h,d,cx,h/2,cz,facadeMat(brick,w,h),W);
+      part('libRoof',w+2,.9,d+2,cx,h+.45,cz,mat('#6b7280',.1),W);
+      part('libPediment',w*.45,3,2,cx,h+2.4,cz+d/2-.5,mat('#e5e7eb',.1),W);
+      for(let k=-2;k<=2;k++){part('libColumn',1.1,h-3,1.1,cx+k*(w/5.5),(h-3)/2+.6,cz+d/2+1.6,mat('#f1f5f9',.1),W);}
+      part('libPorch',w*.9,.6,3.4,cx,h-2.6,cz+d/2+1.6,mat('#e5e7eb',.1),W);
+      for(let k=0;k<3;k++)part('libStep',w*.5,.3,1.2,cx,.15+k*.3,cz+d/2+4.4-k*1.1,mat('#cbd5e1',.1),W);
+      door(cx,cz+d/2+.25,5,3.4);
+      sign(name==='centralLibrary'?'CENTRAL LIBRARY':'BRANCH LIBRARY',cx,h-1.2,cz+d/2+.2,Math.min(w*.8,22),'#fde68a');
+      addBuildingCollider(cx,cz,w,d,h);
+      for(const sx of [-1,1])tree(cx+sx*(w/2+2.6),cz+d/2+1);
+      enter(cx,cz,d,'Enter the '+(name==='centralLibrary'?'Central Library':'Branch Library'),()=>visitLibrary(out(cx,cz,d,'Outside · '+(name==='centralLibrary'?'Central Library':'Branch Library'))));
+    };
+    const shop=(kind,label,signText,color,w,d,h,wall,textOut)=>(cx,cz)=>{
+      lot(cx,cz);
+      box('civic_'+kind,w,h,d,cx,h/2,cz,facadeMat(wall,w,h),W);
+      part('civicRoof',w+1,.6,d+1,cx,h+.3,cz,mat('#4b5563',.1),W);
+      part('civicGlass',w*.7,3.6,.3,cx,2.1,cz+d/2+.15,glassMat(),W);
+      part('civicAwning',w*.8,.5,3.6,cx,4.6,cz+d/2+1.8,mat(color,.2),W);
+      for(const sx of [-1,1])part('awningPost',.3,4.4,.3,cx+sx*w*.38,2.2,cz+d/2+3.4,mat('#e5e7eb',.1),W);
+      door(cx,cz+d/2+.25,5,3.4);
+      sign(signText,cx,h-1.4,cz+d/2+.2,Math.min(w*.85,22),color);
+      addBuildingCollider(cx,cz,w,d,h);
+      enter(cx,cz,d,label,()=>visitShop(kind,out(cx,cz,d,textOut)));
+    };
+    const arena=(cx,cz)=>{
+      lot(cx,cz,'#6b7280');
+      const w=30,d=28,h=15;
+      box('downtownArena',w,h,d,cx,h/2,cz,mat('#26204a',.15),W);
+      cyl('arenaDome',{diameter:w-4,height:5,tessellation:28},cx,h+2.5,cz,mat('#3b3470',.2),W);
+      for(let k=-3;k<=3;k++)part('arenaRib',.8,h,.5,cx+k*4.2,h/2,cz+d/2+.3,emissiveMat(['#a78bfa','#f472b6','#38bdf8'][(k+3)%3]),W);
+      part('arenaCanopy',16,.6,5,cx,5,cz+d/2+2.6,mat('#a78bfa',.2),W);
+      for(const sx of [-1,1])part('arenaPillar',.7,5,.7,cx+sx*7,2.5,cz+d/2+4.8,mat('#e5e7eb'),W);
+      door(cx,cz+d/2+.25,8,4);
+      sign('DOWNTOWN ARENA',cx,h-3,cz+d/2+.2,24,'#f472b6');
+      addBuildingCollider(cx,cz,w,d,h+5);
+      enter(cx,cz,d,'Enter Downtown Arena · live concert',()=>visitVenue('concert',out(cx,cz,d,'Outside · Downtown Arena')));
+    };
+    const stadium=(cx,cz)=>{
+      lot(cx,cz,'#9ca3af');
+      const w=32,d=30,h=9;
+      // an open bowl: four grandstand walls round a pitch
+      part('stadiumPitch',w-12,.2,d-12,cx,.4,cz,mat('#2f9e44',.05),W);
+      part('stadiumLineA',w-14,.05,.25,cx,.52,cz,mat('#f8fafc',.05),W);
+      part('stadiumLineB',.25,.05,d-14,cx,.52,cz,mat('#f8fafc',.05),W);
+      const stand=facadeMat('#cbd5e1',w,h);
+      box('standN',w,h,6,cx,h/2,cz-d/2+3,stand,W);
+      box('standSW',6,h,d-12,cx-w/2+3,h/2,cz,stand,W);
+      box('standE',6,h,d-12,cx+w/2-3,h/2,cz,stand,W);
+      box('standS',w,h-3,6,cx,(h-3)/2,cz+d/2-3,stand,W);
+      part('standRoof',w+1,.5,6.6,cx,h+.2,cz-d/2+3,mat('#e2e8f0',.1),W);
+      part('stadiumBand',w+.2,1.6,.3,cx,h-3.2,cz+d/2+.1,mat('#16a34a',.1),W);
+      for(const sx of [-1,1])for(const sz of [-1,1]){const lx=cx+sx*(w/2+1),lz=cz+sz*(d/2+1);part('floodPole',.8,20,.8,lx,10,lz,mat('#6b7280',.3),W);part('floodHead',3.6,2.4,.6,lx,20.6,lz,emissiveMat('#fffbe0'),W);addCollider(lx,lz,1.2,1.2,20);}
+      sign('DOWNTOWN STADIUM',cx,h+2.3,cz+d/2-.4,24,'#fde047');
+      door(cx,cz+d/2+.25,8,4);
+      addBuildingCollider(cx,cz,w,d,h);
+      enter(cx,cz,d,'Enter Downtown Stadium · match day',()=>visitVenue('soccer',out(cx,cz,d,'Outside · Downtown Stadium')));
+    };
+    return {
+      '120,24':lib('centralLibrary',30,24,15,'#d8cfbd'),
+      '-168,-72':lib('branchLibrary',22,18,9,'#b45f45'),
+      '120,-24':arena,
+      '168,72':stadium,
+      '-168,24':shop('mall','Enter Downtown Mall','DOWNTOWN MALL','#f59e0b',32,28,12,'#e5e7eb','Outside · Downtown Mall'),
+      '168,-72':shop('supermarket','Enter City Market','CITY MARKET','#fbbf24',28,22,8,'#efc66f','Outside · City Market'),
+      '120,72':shop('pet','Enter the Pet Store','PET STORE','#f0a6bd',22,20,8,'#79a78d','Outside · Pet Store')
+    };
+  }
+
   function buildCity(preset, tex, size) {
     const map = MAPS[preset] || MAPS.toronto;
     if(!tex) size=16200;
@@ -3594,6 +3675,7 @@ body.insideER #c{position:fixed;bottom:0}
 
     // city blocks
     const rnd = rng(map.seed);
+    const civic = downtownCivic();
     const treeMat = mat('#2f6b2f', 0.02), parkMat = mat('#3f8a3f', 0.02);
     const kinds = Object.entries(map.w).filter(([, w]) => w > 0);
     const totalW = kinds.reduce((s, k) => s + k[1], 0);
@@ -3609,6 +3691,7 @@ body.insideER #c{position:fixed;bottom:0}
         if (inAirport(cx, cz) || Math.abs(cz-RUNWAY_Z)<65) continue;                           // airport zone
         const selected = pickKind();
         if(cx===-120 && cz===24){buildArcade();continue;}
+        if(civic[cx+','+cz]){civic[cx+','+cz](cx,cz);continue;}
         const kind = cx===-120 && cz===-24 ? 'hospital' : cx===-72 && cz===-24 ? 'paramedic' : selected;
         if(game.mode==='rail' && Math.abs(cz-300)<36)continue;
         if (kind === 'gap') continue;

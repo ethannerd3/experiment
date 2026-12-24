@@ -154,6 +154,13 @@ street of shops, cafes and flats leading down to the water.
 The loading screen is animated and shows tips while the city builds. The Ferry
 (any pier) fades to a sailing card, then drops you at the destination pier.
 
+## Downtown civic blocks
+
+The main downtown has its own public buildings, each replacing one ordinary block and enterable with **E**:
+a **Central Library** and a **Branch Library**, the **Downtown Arena** (live concerts), the **Downtown
+Stadium** (soccer matches), a **Downtown Mall**, the **City Market** supermarket and a **Pet Store**. They reuse
+the same interiors as Blocktown and the mainland.
+
 ## Blocktown
 
 East of the highway ring, past the condo outskirts, a blocky downtown has paved
