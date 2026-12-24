@@ -1089,7 +1089,7 @@ body.insideER #c{position:fixed;bottom:0}
     policeResponse.units.forEach(unit => unit.dispose(false, true));
     policeResponse.units=[];policeResponse.active=false;policeResponse.heat=0;
     pets=[];ai = []; traffic = []; trains = []; pedestrians = [];
-    isle = null; hunt.active = false; hunt.found = 0;
+    isle = null; places.length = 0; hunt.active = false; hunt.found = 0;
     river = null;
     detailGroups.clear();
     if (world) world.dispose(false, false);
@@ -2885,10 +2885,20 @@ body.insideER #c{position:fixed;bottom:0}
     }
     box('islandSupermarket',38,10,28,-520,5,cz,facadeMat('#f1c27a',38,10),world);
     box('mainlandSupermarket',34,9,26,450,4.5,-920,facadeMat('#efc66f',34,9),world);
+    const shopFront=(x,z,d,label,sign,color,kind,exitText)=>{
+      marquee(world,sign,x,7.4,z+d/2+.15,16,3.2,color,true);
+      part('shopDoor',6,3.4,.3,x,1.7,z+d/2+.1,mat('#7dc4e0',.7),world);
+      part('shopAwning',22,.5,4,x,4.3,z+d/2+2,mat(color,.2),world);
+      places.push({x,z:z+d/2+4,r:7,label,walkerOnly:true,open:()=>visitShop(kind,{x,z:z+d/2+5,h:0,text:exitText})});
+    };
+    shopFront(-520,cz,28,'Enter Blocky Market','SUPERMARKET','#fbbf24','supermarket','Outside · Island supermarket');
+    shopFront(450,-920,26,'Enter Blocky Market','SUPERMARKET','#fbbf24','supermarket','Outside · Blocky Market');
     box('fireStation',34,11,26,-450,5.5,-920,facadeMat('#b91c1c',34,11),world);
     for (let k=0;k<2;k++) part('fireBay',10,5,0.3,-460+k*18,2.5,-906,mat('#7f1d1d'),world);
     box('petStore',36,9,24,resort.petStore.x,4.5,resort.petStore.z,facadeMat('#79a78d',36,9),world);
     part('petStoreAwning',38,0.7,4,resort.petStore.x,6.2,resort.petStore.z+12.2,mat('#f0a6bd',0.2),world);
+    part('petStoreDoor',6,3.4,.3,resort.petStore.x,1.7,resort.petStore.z+12.1,mat('#7dc4e0',.7),world);
+    places.push({x:resort.petStore.x,z:resort.petStore.z+15,r:7,label:'Enter the Pet Store',walkerOnly:true,open:()=>visitShop('pet',{x:resort.petStore.x,z:resort.petStore.z+17,h:0,text:'Outside · Pet Store'})});
     const petStoreSign=BABYLON.MeshBuilder.CreatePlane('petStoreSign',{width:14,height:3},scene);
     petStoreSign.position.set(resort.petStore.x,7.2,resort.petStore.z+12.3);
     petStoreSign.material=emissiveMat('#fff1a8');petStoreSign.parent=world;
@@ -3356,13 +3366,14 @@ body.insideER #c{position:fixed;bottom:0}
       isle.sparks.push({ mesh: m, vx: 0, vy: 0, vz: 0, life: 0, max: 1 });
     }
   }
+  const places = [];
   function isleSpotHere() {
-    if (!isle || room || service) return null;
+    if (room || service) return null;
     const walking = player.mode === 'walk';
     if (!walking && (isPlaneVehicle() || vehKind === 'heli') && plane.y > 4) return null;
     const x = walking ? player.x : car.x, z = walking ? player.z : car.z;
     let best = null, bd = 1e9;
-    for (const s of isle.spots) {
+    for (const s of [...(isle ? isle.spots : []), ...places]) {
       if (s.walkerOnly && !walking) continue;
       const d = Math.hypot(x - s.x, z - s.z);
       if (d < s.r && d < bd) { best = s; bd = d; }
@@ -4712,11 +4723,13 @@ body.insideER #c{position:fixed;bottom:0}
   function leaveHouse(){
     if(!room)return;
     resetRoomLook();cam.fov=.95;
-    if(room.subway){
-      room.light.dispose();room.root.dispose();room=null;
+    if(room.generic){
+      const r=room,o=r.exit;
+      r.onLeave?.(r);
+      r.light.dispose();r.light2?.dispose();r.root.dispose();room=null;
       world.setEnabled(true);applyEnv();
-      player.x=-18;player.z=310;player.h=0;player.speed=0;
-      cam.position.set(player.x,2.1,player.z);hudStatus('River Line Station · Subway entrance');
+      player.x=o.x;player.z=o.z;player.h=o.h||0;player.speed=0;
+      cam.position.set(player.x,2.1,player.z);hudStatus(o.text||'Outside');
       return;
     }
     if(room.airport){
@@ -4725,13 +4738,6 @@ body.insideER #c{position:fixed;bottom:0}
       world.setEnabled(true);applyEnv();
       player.x=out.x;player.z=out.z;player.h=out.h;player.speed=0;
       cam.position.set(player.x,2.1,player.z);hudStatus('Airport · Outside terminal');
-      return;
-    }
-    if(room.condo){
-      room.light.dispose();room.root.dispose();room=null;
-      world.setEnabled(true);applyEnv();
-      player.x=resort.condo.x;player.z=resort.condo.z+20;player.h=Math.PI;player.speed=0;
-      cam.position.set(player.x,2.1,player.z);hudStatus('Outside · Harbour Condo');
       return;
     }
     if(room.arcade){
@@ -4797,41 +4803,163 @@ body.insideER #c{position:fixed;bottom:0}
     player.x=0;player.z=3.48;player.h=Math.PI;player.speed=0;
     cam.position.set(0,-58.32,3.48);hudStatus('');
   }
-  function visitCondo(){
-    if(!properties.condo && !properties.suite){
-      addPoliceHeat(0.25,'Private property · please leave the condo area');
-      hudStatus('Purchase the Harbour Condo or a suite first.');
-      return;
+  // ---------- condo tower: lobby with pool and gym, working stairs and elevator, suites upstairs ----------
+  function visitCondo(name='Harbour Condo',exitPos=null){
+    const exit=exitPos||{x:resort.condo.x,z:resort.condo.z+20,h:Math.PI,text:'Outside · '+name};
+    const r=openRoom('condo',-120,{limits:{x:14.6,zMin:-19.4,zMax:19.4},ly:3.8,range:60,intensity:.45,tint:C3(.92,.95,1),
+      title:name+' · Inside',help:'W/S walk · A/D turn · drag to look · E elevator / stairs / doors / amenities · doors open as you approach',exit});
+    r.condo=true;
+    const it=(...a)=>rItem(r,...a);
+    const wall=(x,z,w,d,h,y,color,level)=>{r.obstacles.push({x,z,w:w/2+.12,d:d/2+.12,level});return part('wall',w,h,d,x,y,z,mat(color,.06),r.root);};
+    const light2=new BABYLON.PointLight('condo upper light',new V3(0,-120+9.4,0),scene);
+    light2.diffuse=C3(1,.95,.88);light2.intensity=.5;light2.range=60;r.light2=light2;
+    // ---- shell and slabs
+    it('lobby floor',30,.12,40,0,-.06,0,'#cdbfa9');
+    for(let x=-14;x<15;x+=4)for(let z=-18;z<20;z+=4)if(((x+z)/4+9)%2===0)it('lobby tile',4,.02,4,x,.01,z,'#bfb09a');
+    const slab=(x0,x1,z0,z1,y,c)=>it('slab',x1-x0,.2,z1-z0,(x0+x1)/2,y,(z0+z1)/2,c);
+    // level-1 floor with holes for the stairwell and elevator shaft
+    slab(-15,-13.4,-20,20,5.9,'#8b8174');slab(-8.6,8,-20,20,5.9,'#8b8174');
+    slab(-13.4,-8.6,-16.4,20,5.9,'#8b8174');slab(-13.4,-8.6,-20,-19.6,5.9,'#8b8174');
+    slab(8,15,-20,-10,5.9,'#8b8174');slab(8,15,8,20,5.9,'#8b8174');
+    for(let x=-15;x<15;x+=5)it('upper carpet',5,.02,40,x+2.5,6.02,0,x<-4?'#9a7b5b':'#526b75');
+    slab(-15,15,-20,20,12,'#e9e5dc');
+    for(const x of [-15,15])it('condo wall',.15,12.2,40,x,6.1,0,'#e4e7e8');
+    for(const z of [-20,20])if(z<0)it('condo south wall',30,12.2,.15,0,6.1,z,'#e4e7e8');
+    // north wall with a glass entrance on the ground floor
+    it('north wall left',12.5,12.2,.15,-8.75,6.1,20,'#e4e7e8');it('north wall right',12.5,12.2,.15,8.75,6.1,20,'#e4e7e8');
+    it('north wall top',5,12.2-3.4,.15,0,3.4+(12.2-3.4)/2,20,'#e4e7e8');
+    rSlidingDoors(r,0,20,5,3.4,'#9ad7f0');
+    marquee(r.root,'EXIT',0,3.8,19.8,2.4,.55,'#34d399');
+    marquee(r.root,name.toUpperCase(),0,5.2,19.8,9,1.2,'#e2e8f0');
+    r.exitSpot={x:0,z:18.2};
+    // lights: ceiling panels
+    for(const z of [-14,-6,2,10,17])for(const x of [-9,0,9])it('ceiling panel',3,.05,1.2,x,5.8,z,'#fff7d6',false,true);
+    // ---- lobby furniture
+    it('reception desk',9,1.1,1.8,-4,.55,-10,'#6b4b38',true);it('desk top',9.2,.1,2,-4,1.15,-10,'#e8dcc6');
+    marquee(r.root,'RECEPTION',-4,3.2,-12.4,4,.6,'#fbbf24',true);
+    for(const x of [-2,2])for(const z of [-3,0]){it('lobby sofa',3,.7,1.2,x*3,.35,z,'#6d8291',true);it('sofa back',3,.7,.25,x*3,.85,z-.55,'#5b6f7d');}
+    it('rug',8,.02,5,0,.03,-1.5,'#7c3a3a');
+    for(const x of [-13.5,13.5])for(const z of [-17,17]){it('lobby planter',1.2,.7,1.2,x,.35,z,'#6b4b38',true);it('lobby plant',.9,1.8,.9,x,1.6,z,'#16a34a');}
+    for(let i=0;i<8;i++)it('mailbox',.9,.5,.08,3+i*.95,1.7,-19.9,'#94a3b8');
+    // ---- pool amenity (west rear)
+    it('pool deck',12,.1,13,-8.5,.05,11.2,'#d5c9b6');
+    it('pool rim',10,.35,9,-8.5,.17,11.5,'#e5e7eb',true);
+    const pw=it('pool water',9.2,.1,8.2,-8.5,.36,11.5,'#38bdf8',false,true);
+    r.poolWater=pw;
+    for(const x of [-12,-5])for(const z of [16.2]){it('lounger',2.2,.35,.8,x,.25,z,'#f8fafc',true);it('lounger back',.3,.5,.8,x-1,.55,z,'#f8fafc');}
+    marquee(r.root,'POOL & SPA',-8.5,3.6,19.8,5,.8,'#7dd3fc');
+    r.spots.push({x:-8.5,z:5.6,r:3,label:'Dip your toes in the pool',level:0,msg:'The pool is perfectly square and perfectly warm.',points:8,reward:'Poolside'});
+    // hot tub
+    it('hot tub',3,.6,3,-13,.3,4,'#9ca3af',true);it('hot tub water',2.6,.05,2.6,-13,.62,4,'#7dd3fc',false,true);
+    // ---- gym amenity (east rear)
+    marquee(r.root,'FITNESS CENTRE',5.5,3.6,19.8,5,.8,'#fb923c');
+    for(let i=0;i<3;i++){it('treadmill',1,.9,2.2,2+i*1.8,.45,17.4,'#334155',true);it('treadmill screen',.9,.6,.1,2+i*1.8,1.5,18.4,'#38bdf8',false,true);}
+    it('bench press',1.2,.5,2.4,5.5,.3,12.5,'#b91c1c',true);it('weights',2,.6,.6,5.5,.9,12.5,'#9ca3af');
+    r.spots.push({x:3.5,z:15.5,r:3,label:'Work out in the gym',level:0,msg:'Pumped up on blocky protein.',points:8,reward:'Workout'});
+    // ---- stairs (east side) : a ramp from the lobby to level 1
+    const SZ0=-10,SZ1=8,SX0=8;
+    it('stair rail',.2,1,18,SX0,.5,(SZ0+SZ1)/2,'#6b7280');
+    for(let i=0;i<20;i++){
+      const u=(SZ1-(i+.5)*(SZ1-SZ0)/20),y=6*(i+1)/20;
+      it('stair tread',7,y,.9,11.5,y/2,u,i%2?'#b4a793':'#a89b86');
     }
-    const root=new BABYLON.TransformNode('condoInterior',scene);
-    root.position.y=-120;
-    const light=new BABYLON.PointLight('condo lobby light',new V3(0,-117.2,0),scene);
-    light.diffuse=C3(0.8,0.9,1);light.intensity=0.95;light.range=38;
-    room={condo:true,root,light,obstacles:[],baseY:-120};
-    world.setEnabled(false);rain.stop();resetRoomLook();
-    function item(name,w,h,d,x,y,z,color,solid=false){
-      if(solid)room.obstacles.push({x,z,w:w/2+0.25,d:d/2+0.25});
-      return part(name,w,h,d,x,y,z,mat(color,0.08),root);
+    marquee(r.root,'STAIRS',11.5,3.8,SZ1+.1,3,.6,'#e2e8f0');
+    r.obstacles.push({x:SX0,z:(SZ0+SZ1)/2,w:.5,d:(SZ1-SZ0)/2+.2});
+    r.obstacles.push({x:11.5,z:SZ0-.3,w:4,d:.4,level:0});
+    r.obstacles.push({x:11.5,z:SZ1+.3,w:4,d:.4,level:1});
+    r.obstacles.push({x:SX0,z:(SZ0+SZ1)/2,w:.15,d:(SZ1-SZ0)/2,level:1});
+    it('upper stair rail',.1,1,18,SX0,6.5,(SZ0+SZ1)/2,'#6b7280');
+    // ---- elevator
+    const EX=-11,EZ=-18;
+    for(const lv of [0,1]){
+      const y0=lv*6;
+      it('shaft wall',.2,5.8,3.6,-13.5,y0+2.9,EZ,'#8ba0aa');it('shaft wall',.2,5.8,3.6,-8.5,y0+2.9,EZ,'#8ba0aa');
+      it('shaft back',5,5.8,.2,EX,y0+2.9,-19.8,'#8ba0aa');
+      it('shaft front left',.9,5.8,.2,-13,y0+2.9,-16.4,'#8ba0aa');it('shaft front right',.9,5.8,.2,-9,y0+2.9,-16.4,'#8ba0aa');
+      it('shaft front top',3.1,2.4,.2,EX,y0+4.6,-16.4,'#8ba0aa');
+      const d=rSlidingDoors(r,EX,-16.4,3.2,3.4,'#d0dbe0',{range:0.1,level:lv});
+      d.slide.forEach(m=>{m.position.y+=y0;m.material=mat('#d0dbe0',.4);});d.y0=y0;d.elev=true;r['elevDoor'+lv]=d;
+      marquee(r.root,lv?'LEVEL 1':'LOBBY',EX,y0+3.9,-16.25,1.8,.4,'#fbbf24',true);
     }
-    item('condo lobby floor',30,0.12,40,0,-0.06,0,'#b7aa99');
-    item('condo ceiling',30,0.12,40,0,4.1,0,'#edf1f3');
-    for(const x of [-15,15]) item('condo side wall',0.15,4,40,x,2,0,'#dce5e8');
-    for(const z of [-20,20]) item('condo end wall',30,4,0.15,0,2,z,'#dce5e8');
-    item('lobby desk',8,1.1,2,-7,0.55,-8,'#6b4b38',true);
-    item('elevator',5,3.8,0.3,-11,1.9,-19.8,'#8ba0aa',true);
-    item('elevator door',3.6,3.2,0.12,-11,1.6,-19.62,'#b9c8cf');
-    item('stairs',11,0.3,18,10,0.15,-1,'#9c8d7c',true);
-    for(let i=0;i<8;i++) item('stair tread',11,0.22+i*0.08,1.8,10,i*0.18,7-i*1.8,'#b4a793');
-    item('hallway carpet',12,0.035,32,0,0.02,4,'#526b75');
-    for(const z of [-8,4,16]) {
-      item('suite door',3.2,3.1,0.18,-6,1.55,z,'#6d4b38');
-      item('suite door',3.2,3.1,0.18,6,1.55,z,'#6d4b38');
-    }
-    item('suite 12B',8,0.12,7,6,0.02,16,'#d9c4a8');
-    item('suite sofa',4,0.7,1.2,6,0.35,13,'#6d8291',true);
-    item('suite bed',4,0.7,5,-6,0.35,16,'#eee6dc',true);
-    player.x=0;player.z=-12;player.h=Math.PI;player.speed=0;
-    cam.position.set(0,-118.38,-12);hudStatus(properties.suite?'Condo · Suite 12B':'Condo · Lobby');
+    const car=new BABYLON.TransformNode('elevatorCar',scene);car.parent=r.root;
+    part('elevator floor',3.2,.15,3.2,EX,.08,EZ,mat('#475569',.2),car);
+    part('elevator ceiling',3.2,.1,3.2,EX,3.5,EZ,mat('#e5e7eb',.2),car);
+    part('elevator panel',.1,.8,.5,-9.9,1.4,EZ,emissiveMat('#38bdf8'),car);
+    r.car=car;r.elev={state:'idle',t:0,from:0,to:0};
+    r.spots.push({x:EX,z:-14.6,r:2.6,label:'Call the elevator',level:0,act:()=>callElevator(r,0)});
+    r.spots.push({x:EX,z:-14.6,r:2.6,label:'Call the elevator',level:1,act:()=>callElevator(r,1)});
+    // ---- level 1: suites, sky lounge, hallway
+    const U=6,H1=5.6;
+    for(const z of [-6,6])wall(-9.5,z,11,.3,H1,U+H1/2,'#f1ece0',1);
+    for(const [a,b] of [[-20,-13.5],[-10.5,-1.5],[1.5,10.5],[13.5,20]])wall(-4,(a+b)/2,.3,b-a,H1,U+H1/2,'#f1ece0',1);
+    [[-12],[0],[12]].forEach(([z],i)=>{
+      rDoor(r,-4,z,3,2.9,'#6d4b38',{rot:Math.PI/2,level:1});it('door number',.06,.35,.7,-3.8,U+2.6,z,'#fbbf24',false,true);
+      marquee(r.root,'1'+(2+i)+'A',-3.7,U+3.35,z,1.1,.4,'#fbbf24',false).rotation.y=-Math.PI/2;
+    });
+    wall(4,11.7,.3,3.4,H1,U+H1/2,'#f1ece0',1);wall(4,18.2,.3,3.6,H1,U+H1/2,'#f1ece0',1);
+    rDoor(r,4,14.9,3,2.9,'#6d4b38',{rot:Math.PI/2,level:1});it('door number',.06,.35,.7,3.8,U+2.6,14.9,'#fbbf24',false,true);
+    it('suite lintel',.3,2.7,3,4,U+4.3,14.9,'#f1ece0');
+    // suite interiors
+    const suites=[{cx:-9.5,cz:-12.5},{cx:-9.5,cz:0},{cx:-9.5,cz:12.5}];
+    suites.forEach((s,i)=>{
+      it('suite floor',11,.04,11,s.cx,U+.03,s.cz,['#c9a97c','#c8b89a','#b9a07a'][i]);
+      it('suite bed',2.2,.6,3,s.cx-3,U+.35,s.cz-3,'#f1ece0',true);it('suite blanket',2.3,.12,1.8,s.cx-3,U+.68,s.cz-2.6,['#2563eb','#be123c','#0f766e'][i]);
+      it('suite sofa',3.4,.7,1.2,s.cx+1,U+.35,s.cz+3.5,'#6d8291',true);
+      it('suite tv',2,1.1,.1,s.cx+1,U+1.6,s.cz+4.9,'#0f172a',false,false);
+      it('kitchen island',2.6,1,1,s.cx+3.4,U+.5,s.cz-1,'#e8dcc6',true);
+      it('suite window',.08,2.4,4,-14.9,U+2.4,s.cz,env.time==='night'?'#203761':'#a5dcf2',false,true);
+      r.spots.push({x:s.cx,z:s.cz,r:4.2,level:1,label:'Relax in suite 1'+(2+i)+'A',msg:'Suite 1'+(2+i)+'A · harbour view, king bed, tiny blocky kitchen',points:10,reward:'Suite 1'+(2+i)+'A'});
+    });
+    // east suite
+    it('east suite floor',11,.04,9.6,9.5,U+.03,15,'#d9c4a8');it('suite bed',2.4,.6,3.2,12.5,U+.35,17,'#f1ece0',true);it('suite blanket',2.5,.12,2,12.5,U+.68,17.3,'#7c3aed');
+    it('suite sofa',4,.7,1.2,9,U+.35,12,'#6d8291',true);it('suite tv',2.4,1.1,.1,9,U+1.6,10.6,'#0f172a');
+    r.spots.push({x:9.5,z:15,r:4.4,level:1,label:'Relax in the penthouse suite',msg:'Penthouse suite · skyline view and a very square bath',points:12,reward:'Penthouse suite'});
+    wall(9.5,10.5,11,.3,H1,U+H1/2,'#f1ece0',1);
+    // sky lounge (level 1, north of the elevator)
+    it('lounge rug',8,.02,5,3,U+.03,-14,'#7c3a3a');
+    for(const x of [0,6])it('lounge sofa',3,.7,1.2,x,U+.35,-17.2,'#c2410c',true);
+    it('lounge table',2,.5,1.2,3,U+.25,-15,'#6b4b38',true);
+    it('lounge window',9,2.4,.08,3,U+2.5,-19.85,env.time==='night'?'#203761':'#a5dcf2',false,true);
+    marquee(r.root,'SKY LOUNGE',10,U+3.6,-19.8,5,.7,'#fbbf24');
+    r.spots.push({x:3,z:-14.5,r:4,level:1,label:'Enjoy the sky lounge view',msg:'The whole blocky city is spread out below.',points:8,reward:'Sky lounge'});
+    // ---- state: elevator, stairs, camera lift
+    r.groundAt=(x,z)=>{
+      if(r.elev.state!=='idle')return r.lift;
+      if(x>SX0&&x<15&&z>SZ0&&z<SZ1)return clamp((SZ1-z)/(SZ1-SZ0),0,1)*6;
+      return r.level*6;
+    };
+    r.update=(dt)=>{
+      const e=r.elev;
+      if(e.state==='idle'){
+        // stairs flip the level at the ends
+        r.level=r.lift>3?1:0;return;
+      }
+      e.t+=dt;
+      const dFrom=r['elevDoor'+e.from],dTo=r['elevDoor'+e.to];
+      if(e.state==='open'){dFrom.force=true;if(e.t>.9){e.state='enter';e.t=0;}}
+      else if(e.state==='enter'){
+        player.x+=(EX-player.x)*Math.min(1,5*dt);player.z+=(-18.4-player.z)*Math.min(1,5*dt);
+        if(e.t>.8){dFrom.force=false;e.state='close';e.t=0;}
+      }else if(e.state==='close'){if(e.t>.8){e.state='move';e.t=0;hudStatus('Elevator · going '+(e.to?'up':'down'));}}
+      else if(e.state==='move'){
+        const u=Math.min(1,e.t/2.6),s=u*u*(3-2*u);
+        r.lift=e.from*6+(e.to-e.from)*6*s;car.position.y=r.lift;
+        if(u>=1){e.state='arrive';e.t=0;r.level=e.to;dTo.force=true;}
+      }else if(e.state==='arrive'){
+        if(e.t>1.2){dTo.force=false;e.state='idle';r.level=e.to;
+          hudStatus('Ding · '+(e.to?'Level 1 · suites and sky lounge':'Lobby'));}
+      }
+    };
+    r.walkLocked=()=>r.elev.state!=='idle'&&r.elev.state!=='';
+    r.levelEye=0;
+    player.x=0;player.z=16.5;player.h=Math.PI;player.speed=0;
+    cam.position.set(player.x,r.baseY+1.62,player.z);
+    hudStatus(name+' · lobby · pool, gym, stairs and elevator');
+  }
+  function callElevator(r,level){
+    const e=r.elev;if(e.state!=='idle')return;
+    e.state='open';e.t=0;e.from=level;e.to=1-level;
+    hudStatus('Elevator doors opening…');
   }
   // A glass terminal with a live departures board, a jet bridge and a walk-through airliner cabin.
   function visitAirportLounge(site='mainland'){
@@ -4998,61 +5126,420 @@ body.insideER #c{position:fixed;bottom:0}
       awardExplorerPoints(10,'Frequent flyer');
     },1400);
   }
-  function visitSubway(){
-    const root=new BABYLON.TransformNode('subwayStation',scene);root.position.y=-240;
-    const light=new BABYLON.PointLight('subway lights',new V3(0,-237.2,0),scene);
-    light.diffuse=C3(0.78,0.88,1);light.intensity=1.05;light.range=52;
-    room={subway:true,root,light,obstacles:[],baseY:-240,riding:false};
+  // ---------- generic interiors: doors that swing open, spots to use, multi-level floors ----------
+  function openRoom(kind,baseY,o){
+    const root=new BABYLON.TransformNode(kind+'Interior',scene);root.position.y=baseY;
+    const light=new BABYLON.PointLight(kind+' light',new V3(o.lx||0,baseY+(o.ly||3.4),o.lz||0),scene);
+    light.diffuse=o.tint||C3(1,.96,.9);light.intensity=o.intensity||.7;light.range=o.range||46;
+    room={generic:true,kind,root,light,obstacles:[],baseY,lift:0,level:0,doors:[],spots:[],limits:o.limits||{x:20,zMin:-20,zMax:20},
+      title:o.title,help:o.help||'W/S walk · A/D turn · drag to look · wheel to zoom · E use / leave',exit:o.exit,onLeave:o.onLeave||null,update:null,sel:null};
     world.setEnabled(false);rain.stop();resetRoomLook();
-    function item(name,w,h,d,x,y,z,color,solid=false){
-      if(solid)room.obstacles.push({x,z,w:w/2+0.2,d:d/2+0.2});
-      return part(name,w,h,d,x,y,z,mat(color,0.08),root);
+    sun.intensity*=.12;hemi.intensity*=.5;
+    return room;
+  }
+  function rItem(r,name,w,h,d,x,y,z,color,solid=false,lit=false){
+    if(solid)r.obstacles.push({x,z,w:w/2+0.22,d:d/2+0.22});
+    return part(name,w,h,d,x,y,z,lit?emissiveMat(color):mat(color,0.08),r.root);
+  }
+  // A swinging door: hinge on the left edge, opens when the walker is close. rot turns it for walls along z.
+  function rDoor(r,x,z,w,h,color,o={}){
+    const rot=o.rot||0,c=Math.cos(rot),s=Math.sin(rot);
+    const hinge=new BABYLON.TransformNode('doorHinge',scene);hinge.parent=r.root;
+    hinge.position.set(x-c*w/2,0,z+s*w/2);hinge.rotation.y=rot;
+    part('door',w,h,.12,w/2,h/2,0,mat(color,0.2),hinge);
+    part('door knob',.1,.1,.2,w-.18,h*.46,0,emissiveMat('#f6bd4d'),hinge);
+    const d={hinge,x,z,rot,swing:o.swing||-1.55,range:o.range||2.6,level:o.level||0,open:0};
+    r.doors.push(d);return d;
+  }
+  function rSlidingDoors(r,x,z,w,h,color,o={}){
+    const a=part('sliding door',w/2,h,.1,-w/4,h/2,0,mat(color,.2),r.root),b=part('sliding door',w/2,h,.1,w/4,h/2,0,mat(color,.2),r.root);
+    a.material=b.material=glassMat();
+    a.position.set(x-w/4,h/2,z);b.position.set(x+w/4,h/2,z);
+    const d={slide:[a,b],x,z,w,open:0,range:o.range||3.4,level:o.level||0};r.doors.push(d);return d;
+  }
+  let _glass=null;
+  function glassMat(){
+    if(!_glass){_glass=new BABYLON.StandardMaterial('interiorGlass',scene);_glass.diffuseColor=C3(.55,.8,.95);_glass.alpha=.35;_glass.specularColor=C3(1,1,1);}
+    return _glass;
+  }
+  function updateRoomDoors(dt){
+    for(const d of room.doors){
+      const near=d.force||(d.level===room.level&&Math.hypot(player.x-d.x,player.z-d.z)<d.range&&Math.abs(room.lift-d.level*6)<1.5);
+      d.open+=((near?1:0)-d.open)*Math.min(1,7*dt);
+      if(d.hinge)d.hinge.rotation.y=d.rot+d.swing*d.open;
+      else{d.slide[0].position.x=d.x-d.w/4-d.w/2*.92*d.open;d.slide[1].position.x=d.x+d.w/4+d.w/2*.92*d.open;}
     }
-    item('subway floor',24,0.12,72,0,-0.06,0,'#69747d');
-    item('subway ceiling',24,0.12,72,0,4.3,0,'#1f2937');
-    for(const x of [-12,12])item('subway wall',0.15,4.2,72,x,2.1,0,'#334155');
-    for(const z of [-30,-2,26]){
-      item('platform',10,0.28,12,-6,0.14,z,'#aeb8c1');
-      item('track bed',10,0.14,12,7,0.08,z,'#1f2933');
-      for(const railX of [4,10])item('subway rail',0.12,0.18,12,railX,0.24,z,'#bcc6cf');
-      item('station name',8,1.2,0.18,-6,3,z,'#37dcd6');
+  }
+  function nearRoomSpot(r){
+    let best=null,bd=1e9;
+    for(const s of r.spots){
+      if(s.level!=null&&s.level!==r.level)continue;
+      const d=Math.hypot(player.x-s.x,player.z-s.z);
+      if(d<s.r&&d<bd){best=s;bd=d;}
     }
-    const train=new BABYLON.TransformNode('subwayTrain',scene);train.parent=root;
-    train.position.set(7,0.2,-8);
-    for(const z of [-5,0,5])box('subwayCar',5.8,3.2,5.8,0,1.7,z,mat('#2563eb',0.25),train);
-    for(const side of [-1,1])for(const z of [-5,0,5])part('subwayWindow',2.2,1.1,0.08,side*2.92,2.15,z,mat('#78aeca',0.8),train);
-    room.subwayTrain=train;
-    player.x=-6;player.z=-8;player.h=0;player.speed=0;
-    cam.position.set(player.x,-238.38,player.z);hudStatus('Subway · Blue Line · walk to the train and press E');
+    return best;
+  }
+  function useRoomSpot(s){
+    if(s.act)s.act(s);
+    if(s.points&&!s.done){s.done=true;awardExplorerPoints(s.points,s.reward||s.label);}
+    else if(s.msg)hudStatus(s.msg);
+  }
+  function blockyPet(parent,kind,colour,x,z,scale=1){
+    const root=new BABYLON.TransformNode(kind,scene);root.parent=parent;root.position.set(x,0,z);root.scaling.setAll(scale);
+    const fur=mat(colour,0.08);
+    const dog=kind==='dog';
+    part('pet body',dog?.9:.7,dog?.7:.5,dog?1.5:1.1,0,dog?.7:.5,0,fur,root);
+    part('pet head',dog?.65:.5,dog?.6:.45,dog?.65:.5,0,dog?1.2:.85,dog?.95:.7,fur,root);
+    part('pet snout',.3,.22,.3,0,dog?1.1:.78,dog?1.35:1,mat('#2b2b2b'),root);
+    for(const sd of [-1,1]){
+      part('pet ear',.16,dog?.4:.3,.14,sd*.25,dog?1.55:1.15,dog?.85:.62,fur,root);
+      part('pet eye',.09,.09,.05,sd*.15,dog?1.3:.93,dog?1.28:.96,emissiveMat('#111'),root);
+      for(const fz of [-.5,.5])part('pet leg',.18,dog?.5:.35,.2,sd*.3,dog?.25:.18,fz*(dog?1:.75),fur,root);
+    }
+    part('pet tail',.14,.14,dog?.7:.9,0,dog?.95:.8,dog?-.95:-.9,fur,root).rotation.x=dog?-.7:-.4;
+    return root;
+  }
+  // ---------- shops: supermarket, mall and pet store interiors ----------
+  const SHOP_DEPTH={supermarket:-300,mall:-360,pet:-420};
+  function productRow(r,x0,z,n,y,rnd,dir=1){
+    const cols=['#ef4444','#f59e0b','#22c55e','#3b82f6','#a855f7','#f8fafc','#fb7185','#14b8a6'];
+    for(let i=0;i<n;i++)part('product',.34,.38,.3,x0+i*.46*dir,y,z,mat(cols[Math.floor(rnd()*cols.length)],.1),r.root);
+  }
+  function visitShop(kind,exitPos){
+    const names={supermarket:'Blocky Market',mall:'Central Mall',pet:'Paws & Whiskers Pet Store'};
+    const dims={supermarket:{w:40,d:28},mall:{w:64,d:34},pet:{w:30,d:22}}[kind];
+    const HX=dims.w/2,HZ=dims.d/2,H=kind==='mall'?9:5;
+    const r=openRoom('shop',SHOP_DEPTH[kind],{
+      limits:{x:HX-.7,zMin:-HZ+.5,zMax:HZ-.6},ly:H-.8,range:kind==='mall'?90:60,intensity:kind==='mall'?.85:.75,
+      tint:kind==='pet'?C3(1,.93,.88):C3(1,.98,.94),
+      title:names[kind]+' · Inside',help:'W/S walk · A/D turn · drag to look · wheel to zoom · E use things · south doors to leave',
+      exit:exitPos});
+    r.kind2=kind;
+    const rnd=rng(kind.length*977+13);
+    const it=(...a)=>rItem(r,...a);
+    const floorCol={supermarket:'#cfc8b8',mall:'#d9cfbd',pet:'#c4ae88'}[kind];
+    it('floor',dims.w,.12,dims.d,0,-.06,0,floorCol);
+    for(let x=-HX+2;x<HX;x+=4)for(let z=-HZ+2;z<HZ;z+=4)if(((x+z)/4)%2===0)it('tile',4,.02,4,x,.01,z,kind==='pet'?'#c7b189':'#d3cbbb');
+    it('ceiling',dims.w,.12,dims.d,0,H+.06,0,'#f6f3ee');
+    for(let x=-HX+5;x<HX;x+=8)it('light strip',.6,.05,dims.d-4,x,H-.02,0,'#fff7d6',false,true);
+    it('west wall',.15,H,dims.d,-HX,H/2,0,'#f1e7d0');it('east wall',.15,H,dims.d,HX,H/2,0,'#f1e7d0');
+    it('north wall',dims.w,H,.15,0,H/2,HZ,'#f1e7d0');
+    it('south wall left',HX-3,H,.15,-(HX+3)/2,H/2,-HZ,'#f1e7d0');it('south wall right',HX-3,H,.15,(HX+3)/2,H/2,-HZ,'#f1e7d0');
+    it('south wall top',6,H-3.4,.15,0,3.4+(H-3.4)/2,-HZ,'#f1e7d0');
+    rSlidingDoors(r,0,-HZ,6,3.4,'#9ad7f0');
+    marquee(r.root,'EXIT',0,3.7,-HZ+.2,2.6,.6,'#34d399',true);
+    marquee(r.root,names[kind].toUpperCase(),0,H-1.1,HZ-.25,Math.min(16,dims.w*.45),1.6,'#ffd166');
+    const spot=(x,z,rad,label,o={})=>{r.spots.push(Object.assign({x,z,r:rad,label},o));};
+    if(kind==='supermarket'){
+      // aisles of shelving with a different product colour on each shelf
+      for(let i=0;i<5;i++){
+        const x=-14+i*7;
+        it('aisle shelf',1.1,2.2,16,x,1.1,3,'#cbd5e1',true);
+        for(const sd of [-1,1])for(let y of [.5,1.1,1.7])for(let z=-4.4;z<10.4;z+=.7)
+          if(rnd()<.92)part('product',.34,.38,.3,x+sd*.52,y,z,mat(['#ef4444','#f59e0b','#22c55e','#3b82f6','#a855f7','#f8fafc','#fb7185','#14b8a6'][Math.floor(rnd()*8)],.1),r.root);
+        marquee(r.root,['CEREAL','SNACKS','DRINKS','PASTA','FROZEN'][i],x,3.3,3,2.2,.5,['#fbbf24','#f97316','#38bdf8','#fde047','#7dd3fc'][i]);
+      }
+      // produce tables
+      for(let i=0;i<4;i++){
+        const x=-15+i*4.2,z=-8;
+        it('produce table',3.2,.8,1.6,x,.4,z,'#8a5a3a',true);
+        for(let k=0;k<10;k++)part('fruit',.34,.34,.34,x-1.3+(k%5)*.65,.95,z-.35+(k>4?.7:0),mat(['#ef4444','#f59e0b','#84cc16','#fde047'][i],.1),r.root);
+      }
+      marquee(r.root,'FRESH PRODUCE',-9,3.3,-9.8,5,.7,'#86efac',true);
+      // chilled wall + freezers
+      for(let z=-3;z<10;z+=3.2){it('chiller',1.2,2.4,2.8,HX-1,1.2,z,'#cfe5ee',true);it('chiller glass',.06,2,2.4,HX-1.65,1.2,z,'#8fd0f2',false,true);}
+      marquee(r.root,'DAIRY & FROZEN',HX-.4,3.6,3,6,.7,'#7dd3fc');
+      // bakery + deli
+      it('bakery counter',5,1.1,1.6,HX-6,.55,-HZ+3,'#a16207',true);it('bakery top',5.2,.1,1.8,HX-6,1.12,-HZ+3,'#fde68a');
+      marquee(r.root,'BAKERY',HX-6,3.3,-HZ+.4,3.6,.7,'#fbbf24',true);
+      // checkouts
+      for(let i=0;i<4;i++){
+        const x=-13+i*4.6,z=-HZ+5.5;
+        it('checkout belt',1,.9,3.2,x,.45,z,'#334155',true);it('belt top',.8,.05,3,x,.92,z,'#0f172a');
+        it('till',.7,.55,.6,x+.9,1,z+1,'#64748b');
+        marquee(r.root,String(i+1),x,2.6,z+1.8,.7,.5,'#f87171');
+        spot(x+1.4,z+.2,1.8,'Check out',{msg:'Checkout · "That will be nothing today, enjoy the blocky snacks!"',points:5,reward:'Paid at the checkout'});
+      }
+      for(let i=0;i<6;i++)it('shopping cart',.8,.8,1,6+i*1.1,.45,-HZ+2+(i%2)*.3,'#94a3b8');
+      spot(-9,-8,3.2,'Pick fresh produce',{msg:'The apples are crisp and square.',points:5,reward:'Fresh produce'});
+      spot(HX-6,-HZ+3,2.4,'Buy a warm roll',{msg:'Warm bakery roll · delicious',points:5,reward:'Bakery treat'});
+      spot(HX-3,3,3,'Grab a cold drink',{msg:'Ice cold block soda · refreshing',points:5,reward:'Cold drink'});
+      player.x=0;player.z=-HZ+3.4;
+    }else if(kind==='mall'){
+      // skylight + fountain atrium
+      it('skylight',16,.05,10,0,H+.1,0,'#bfe8ff',false,true);
+      it('fountain basin',7,.7,7,0,.35,0,'#9ca3af',true);it('fountain water',6.2,.1,6.2,0,.72,0,'#38bdf8',false,true);
+      it('fountain column',1,2.2,1,0,1.4,0,'#d1d5db');it('fountain top',2.2,.2,2.2,0,2.6,0,'#7dd3fc',false,true);
+      for(let a=0;a<8;a++)part('jet',.08,1.4,.08,Math.cos(a*Math.PI/4)*1.3,1.4,Math.sin(a*Math.PI/4)*1.3,emissiveMat('#bae6fd'),r.root);
+      const stores=[['SPORTS','#ef4444'],['TECH','#3b82f6'],['FASHION','#ec4899'],['TOYS','#f59e0b'],['BOOKS','#10b981'],['SHOES','#a855f7'],['COFFEE','#a16207'],['GAMES','#6366f1']];
+      stores.forEach(([name,col],i)=>{
+        const side=i<4?1:-1,x=-24+(i%4)*16;
+        const z=side*(HZ-3.2);
+        it('store front',11,H-2,.2,x,(H-2)/2+1,z-side*3,'#f8fafc');
+        it('store window',8,2.6,.1,x,1.6,z-side*2.85,col,false,true);
+        it('store interior',11,3.2,5,x,1.6,z+side*.2,'#f1f5f9');
+        marquee(r.root,name,x,4.3,z-side*3.05,6,1,col,side>0);
+        for(let k=0;k<4;k++)it('display table',1.8,.8,1,x-3.5+k*2.3,.4,z-side*.1,col,true);
+        spot(x,z-side*1.2,3,'Browse '+name+' store',{msg:name+' · everything is blocky and on sale',points:5,reward:name+' store'});
+      });
+      for(const [x,z] of [[-12,0],[12,0],[-26,0],[26,0]])for(const dz of [-3,3])it('mall bench',3,.5,.9,x,.3,z+dz,'#78350f',true);
+      for(const x of [-30,-18,18,30])for(const z of [-5,5]){it('mall planter',1.2,.7,1.2,x,.35,z,'#6b4b38',true);it('mall palm',.5,2.5,.5,x,1.9,z,'#78350f');it('mall leaves',2,.8,2,x,3.4,z,'#16a34a');}
+      // food court + escalators for flavour
+      for(let i=0;i<4;i++){it('food table',1.6,.8,1.6,-6+i*4,.4,-9,'#fde68a',true);for(const sd of [-1,1])it('food chair',.6,.5,.6,-6+i*4+sd*1.2,.3,-9,'#ef4444');}
+      spot(0,-9,6,'Grab food court lunch',{msg:'Food court · smells like pizza',points:8,reward:'Food court'});
+      spot(0,0,4.5,'Make a wish at the fountain',{msg:'You tossed a block coin into the fountain.',points:5,reward:'Wishing fountain'});
+      for(const sd of [-1,1]){
+        it('escalator',3,.4,10,sd*26,.9,-HZ/2-2,'#94a3b8');it('escalator rail',.2,1,10,sd*24.6,1.4,-HZ/2-2,'#334155');
+      }
+      player.x=0;player.z=-HZ+3.4;
+    }else{
+      // pet store: tanks, cages, bird perches, dog beds, free-roaming pets
+      for(let i=0;i<5;i++){
+        const x=-12+i*3,z=HZ-1.6;
+        it('fish tank base',2.4,.9,1.2,x,.45,z,'#475569',true);
+        const g=part('fish tank',2.2,1.2,1,x,1.5,z,glassMat(),r.root);g.material=glassMat();
+        {const wm=new BABYLON.StandardMaterial('tankWater',scene);wm.emissiveColor=C3(.1,.5,.8);wm.diffuseColor=C3(0,0,0);wm.alpha=.5;part('tank water',2.1,1.1,.9,x,1.5,z,wm,r.root);}
+        for(let f=0;f<3;f++)part('fish',.3,.16,.1,x-.6+f*.5,1.2+f*.25,z,emissiveMat(['#fb923c','#fde047','#f472b6'][f]),r.root);
+      }
+      marquee(r.root,'AQUARIUM',-6,3.4,HZ-.3,5,.7,'#7dd3fc');
+      for(let i=0;i<4;i++){
+        const x=HX-1.6,z=-6+i*3.4;
+        it('cage',1.4,1.2,2.6,x,.6+1.2*(i%2),z,'#cbd5e1',true);it('cage bars',.05,1.1,2.4,x-.7,.65+1.2*(i%2),z,'#94a3b8',false,true);
+        blockyPet(r.root,i%2?'cat':'dog',['#d8d4cd','#c6a47b','#f3eee1','#a76e43'][i],x,z,.5).position.y=1.2*(i%2);
+      }
+      marquee(r.root,'ADOPT ME',HX-.4,3.4,0,5,.7,'#f9a8d4');
+      for(let i=0;i<3;i++){it('bird cage post',.2,2,.2,-HX+2,1,-6+i*3,'#64748b');it('bird cage',1,1.2,1,-HX+2,2.4,-6+i*3,'#fde68a',true,true);part('bird',.3,.3,.3,-HX+2,2.2,-6+i*3,emissiveMat(['#38bdf8','#4ade80','#f87171'][i]),r.root);}
+      for(let i=0;i<3;i++){it('treat shelf',2.6,1.3,.7,-9+i*5,.65,-1,'#a16207',true);for(let k=0;k<5;k++)part('treat bag',.36,.5,.2,-10.1+i*5+k*.5,1.5,-.7,mat(['#ef4444','#f59e0b','#22c55e','#3b82f6','#a855f7'][k],.1),r.root);}
+      it('counter',5,1.1,1.4,-2,.55,-HZ+3,'#6b4b38',true);it('counter top',5.2,.1,1.6,-2,1.12,-HZ+3,'#fde68a');
+      marquee(r.root,'ADOPTION DESK',-2,3,-HZ+.4,4.6,.7,'#f9a8d4',true);
+      const roam=[];
+      [['dog','#c6a47b',-6,-4],['dog','#f3eee1',6,2],['cat','#81583e',-3,3],['cat','#d8d4cd',4,-5],['dog','#a76e43',0,6]].forEach(([k,c,x,z],i)=>{
+        const p=blockyPet(r.root,k,c,x,z,.9);
+        roam.push({root:p,k,cx:x,cz:z,phase:i*1.7,rad:2+i*.4});
+        spot(x,z,2.6,'Pet the '+(k==='dog'?'puppy':'kitten'),{msg:(k==='dog'?'Woof! The puppy wags its blocky tail.':'Purr! The kitten rubs against your leg.'),points:5,reward:'Made a friend'});
+        r.spots[r.spots.length-1].follow=p;
+      });
+      r.update=(dt)=>{
+        r.clock=(r.clock||0)+dt;
+        for(const p of roam){
+          const a=r.clock*.5+p.phase;
+          p.root.position.set(p.cx+Math.cos(a)*p.rad,0,p.cz+Math.sin(a)*p.rad*.6);
+          p.root.rotation.y=Math.atan2(-Math.sin(a)*p.rad,Math.cos(a)*p.rad*.6)+Math.PI/2;
+          p.root.position.y=Math.abs(Math.sin(r.clock*6+p.phase))*.05;
+        }
+        for(const s of r.spots)if(s.follow){s.x=s.follow.position.x;s.z=s.follow.position.z;}
+      };
+      spot(-2,-HZ+4.6,3,'Adopt a pet',{msg:'You filled in the adoption form · a pet will be waiting at the pet park',points:15,reward:'Adopted a pet'});
+      spot(-6,-1,4,'Browse treats',{msg:'Squeaky bones, fish crackers, catnip cubes',points:3,reward:'Pet treats'});
+      player.x=0;player.z=-HZ+3.6;
+    }
+    r.exitSpot={x:0,z:-HZ+.6};
+    player.h=0;player.speed=0;
+    cam.position.set(player.x,r.baseY+1.62,player.z);
+    hudStatus(names[kind]+' · walk around and press E to use things');
+  }
+  // ---------- underground subway: a train every 20 seconds you can board and ride between stations ----------
+  const SUBWAY_STATIONS=['River Line','West Market','Central Square','Harbour East'];
+  const SUBWAY_CYCLE=20;
+  function liveSign(root,w,h,x,y,z,rotY,px=512){
+    const ph=Math.round(px*h/w);
+    const tex=new BABYLON.DynamicTexture('liveSign',{width:px,height:ph},scene,false);
+    const m=new BABYLON.StandardMaterial('liveSignMat',scene);m.diffuseColor=C3(0,0,0);m.emissiveTexture=tex;m.disableLighting=true;
+    const plane=BABYLON.MeshBuilder.CreatePlane('liveSign',{width:w,height:h},scene);
+    plane.position.set(x,y,z);plane.rotation.y=rotY;plane.material=m;plane.parent=root;
+    plane.onDisposeObservable.add(()=>{tex.dispose();m.dispose();});
+    return {ctx:tex.getContext(),tex,w:px,h:ph,flush:()=>tex.update()};
+  }
+  function visitSubway(){
+    const r=openRoom('subway',-240,{limits:{x:11.6,zMin:-35,zMax:35},ly:3.6,range:70,intensity:1,tint:C3(.82,.9,1),
+      title:'Subway · Blue Line',help:'W/S walk · A/D turn · drag to look · E board the train when the doors open · stairs at the north end lead up',
+      exit:{x:-18,z:310,h:0,text:'River Line Station · Subway entrance'}});
+    r.subway=true;
+    const it=(...a)=>rItem(r,...a);
+    r.station=0;r.clock=14;r.aboard=false;r.ride=null;
+    const L=170;
+    it('tunnel floor',24,.12,L,0,-.06,0,'#3a424b');
+    it('tunnel roof',24,.12,L,0,4.7,0,'#1f2937');
+    for(const x of [-12,12])it('tunnel wall',.15,4.7,L,x,2.35,0,'#cfd8dc');
+    for(const z of [-L/2,L/2])it('tunnel end',24,4.7,.15,0,2.35,z,'#0b0f14');
+    const plat=new BABYLON.TransformNode('platformGroup',scene);plat.parent=r.root;
+    function pit(name,w,h,d,x,y,z,color,solid=false,lit=false){
+      if(solid)r.obstacles.push({x,z,w:w/2+.2,d:d/2+.2});
+      return part(name,w,h,d,x,y,z,lit?emissiveMat(color):mat(color,.08),plat);
+    }
+    pit('platform',13.2,.32,76,-5.4,.16,0,'#b5bdc4');
+    pit('platform edge',.5,.04,76,.85,.34,0,'#facc15');
+    for(let z=-34;z<=34;z+=2)pit('tactile strip',.5,.03,.7,.85,.345,z,'#eab308');
+    pit('platform tiles',11.5,.02,76,-6.2,.33,0,'#9aa5ae');
+    for(const z of [-30,-18,-6,6,18,30])pit('pillar',1,4.7,1,-1.6,2.35,z,'#8a949c',true);
+    for(const z of [-28,-14,0,14,28]){pit('bench',.8,.5,3,-4,.6,z,'#1d4ed8',true);pit('bench back',.12,.5,3,-4.4,.95,z,'#1e40af');}
+    for(let z=-34;z<=34;z+=6)pit('ceiling light',.5,.06,3,-3,4.6,z,'#fff7d6',false,true);
+    // wall posters, route map, vending
+    for(const z of [-22,-10,10,22]){pit('poster',.06,1.8,2.4,-11.85,2,z,['#f87171','#60a5fa','#fbbf24','#34d399'][(z+22)/12%4|0],false,true);}
+    pit('vending machine',1,2.1,1.4,-11.3,1.1,-30,'#dc2626',true);pit('vending glass',.05,1.6,1.1,-10.78,1.2,-30,'#fde68a',false,true);
+    // stairs up and ticket gates at the north end
+    pit('stairs up',3.6,.2,6,-9.5,.4,32.2,'#6b7280');
+    for(let i=0;i<6;i++)pit('stair step',3.6,.18,.9,-9.5,.35+i*.2,29.9+i*.9,'#7b8794');
+    pit('stairs sign',4,.7,.1,-9.5,3.7,34.7,'#16a34a',false,true);
+    for(const x of [-6.5,-5,-3.5])pit('ticket gate',.2,1,1.4,x,.85,28,'#cbd5e1',true);
+    r.spots.push({x:-9.5,z:32,r:3,label:'Leave the station',act:()=>leaveHouse()});
+    // signs
+    const names=[],board=[];
+    for(const z of [-26,26]){
+      const s=liveSign(r.root,6,1.4,11.8,3,z,Math.PI/2,512);names.push(s);
+      const s2=liveSign(r.root,6,1.4,-11.8,3,z,-Math.PI/2,512);names.push(s2);
+    }
+    for(const z of [-12,12]){board.push(liveSign(r.root,4.4,1.7,11.8,3.3,z,Math.PI/2,512));}
+    const drawSigns=(sec)=>{
+      for(const s of names){
+        const c=s.ctx;c.fillStyle='#0c4a6e';c.fillRect(0,0,s.w,s.h);c.fillStyle='#38bdf8';c.fillRect(0,s.h-18,s.w,18);
+        c.fillStyle='#fff';c.font='900 70px sans-serif';c.textAlign='center';c.textBaseline='middle';
+        c.fillText(SUBWAY_STATIONS[r.station].toUpperCase(),s.w/2,s.h/2-8,s.w-40);s.flush();
+      }
+      const left=Math.max(0,Math.ceil(SUBWAY_CYCLE-((r.clock%SUBWAY_CYCLE))))%SUBWAY_CYCLE;
+      const p=r.clock%SUBWAY_CYCLE,atStop=p>=4&&p<13;
+      for(const s of board){
+        const c=s.ctx;c.fillStyle='#050b1a';c.fillRect(0,0,s.w,s.h);
+        c.fillStyle='#38bdf8';c.font='800 34px monospace';c.textAlign='left';c.fillText('BLUE LINE',24,48);
+        c.fillStyle='#e5e7eb';c.font='700 30px monospace';c.fillText('to '+SUBWAY_STATIONS[(r.station+1)%4],24,96);
+        c.font='900 74px monospace';c.fillStyle=atStop?'#4ade80':p<4?'#fbbf24':'#f1f5f9';
+        c.fillText(atStop?'BOARD NOW':p<4?'ARRIVING':left+' SEC',24,176);
+        c.fillStyle='#64748b';c.font='600 24px monospace';c.fillText('train every 20 seconds',24,s.h-24);s.flush();
+      }
+    };
+    // the train: 6 cars, windows, sliding doors that open on the platform side
+    const train=new BABYLON.TransformNode('subwayTrain',scene);train.parent=r.root;
+    const TX=4.4,FLOOR=.34;
+    const carLen=6,cars=6;
+    const doorPanels=[];
+    for(let c=0;c<cars;c++){
+      const cz=(c-(cars-1)/2)*(carLen+.12);
+      const body=part('car shell',5.8,3.3,carLen,TX,FLOOR+1.65+.1,cz,mat(c%2?'#2563eb':'#1d4ed8',.3),train);
+      body.material.backFaceCulling=false;
+      part('car stripe',5.84,.35,carLen-.1,TX,FLOOR+1.15,cz,mat('#e5e7eb',.2),train);
+      part('car roof',5.4,.18,carLen-.2,TX,FLOOR+3.5,cz,mat('#cbd5e1',.2),train);
+      for(const side of [-1,1]){
+        for(const wz of [-1.9,1.9])part('car window',.06,1,1.5,TX+side*2.92,FLOOR+2.1,cz+wz,mat('#9bd7f2',.7),train);
+        if(side<0){
+          for(const dz of [-.6,.6]){
+            const d=part('car door',.1,2.5,1.15,TX-2.94,FLOOR+1.35,cz+dz,mat('#93c5fd',.5),train);
+            d.metadata={baseZ:cz+dz,dir:dz};doorPanels.push(d);
+          }
+        }
+      }
+    }
+    // inside: a lit floor, seats and poles, visible through the open doors (the shell is single-sided)
+    const inside=new BABYLON.TransformNode('trainInside',scene);inside.parent=r.root;
+    const ip=(name,w,h,d,x,y,z,color,lit=false,solid=false)=>{if(solid)r.obstacles.push({x,z,w:w/2+.15,d:d/2+.15,aboard:true});return part(name,w,h,d,x,y,z,lit?emissiveMat(color):mat(color,.1),inside);};
+    ip('train floor',5.5,.1,cars*(carLen+.12),TX,FLOOR+.05,0,'#6b7280');
+    for(let c=0;c<cars;c++){
+      const cz=(c-(cars-1)/2)*(carLen+.12);
+      ip('car light',.4,.05,carLen-.8,TX,FLOOR+3.3,cz,'#fff7d6',true);
+      for(const sd of [-1,1])for(const dz of [-2.3,2.3]){
+        ip('train seat',.9,.45,1.5,TX+sd*2.1,FLOOR+.4,cz+dz,'#f59e0b',false,true);
+        ip('train seat back',.15,.7,1.5,TX+sd*2.5,FLOOR+.95,cz+dz,'#d97706');
+      }
+      for(const dz of [-1.2,1.2])ip('pole',.08,3,.08,TX,FLOOR+1.6,cz+dz,'#e5e7eb');
+    }
+    r.train=train;r.inside=inside;r.doorPanels=doorPanels;r.plat=plat;r.TX=TX;
+    // scrolling tunnel lamps used while riding
+    const strips=[];
+    for(let i=0;i<14;i++)strips.push(part('tunnel lamp',.4,.1,2,TX,4.55,-80+i*12,emissiveMat('#fff2b0'),r.root));
+    for(const s of strips)s.setEnabled(false);
+    r.strips=strips;
+    const setTrainZ=(z)=>{train.position.z=z;inside.position.z=z;};
+    setTrainZ(-95);r.setTrainZ=setTrainZ;
+    r.update=(dt)=>{
+      if(r.ride){
+        r.ride.t+=dt;
+        const u=r.ride.t/r.ride.dur;
+        strips.forEach((s,i)=>{s.position.z=((-80+i*12+r.ride.t*28+80)%168)-80;});
+        if(r.ride.t>=r.ride.dur){
+          r.station=r.ride.next;r.ride=null;r.clock=5;plat.setEnabled(true);for(const s of strips)s.setEnabled(false);
+          hudStatus('Arrived · '+SUBWAY_STATIONS[r.station]+' · press E to hop off');
+        }
+      }else{
+        r.clock+=dt;
+      }
+      const p=r.clock%SUBWAY_CYCLE;
+      let z,open=0;
+      if(r.ride)z=0;
+      else if(p<4){const u=p/4;z=-95+95*(1-(1-u)*(1-u));}
+      else if(p<13){z=0;open=Math.min(1,(p-4)/.7)*Math.min(1,Math.max(0,(12.3-p)/.7));}
+      else if(p<17){const u=(p-13)/4;z=95*u*u;}
+      else z=-95;
+      if(!r.ride&&p>=13&&r.aboard&&!r.departing){
+        r.departing=true;r.ride={t:0,dur:7,next:(r.station+1)%SUBWAY_STATIONS.length};
+        plat.setEnabled(false);for(const s of strips)s.setEnabled(true);z=0;open=0;
+        hudStatus('Doors closing · riding to '+SUBWAY_STATIONS[r.ride.next]);
+      }
+      if(p<13)r.departing=false;
+      setTrainZ(z);
+      const t=r.ride?0:open;
+      for(const d of doorPanels)d.position.z=d.metadata.baseZ+Math.sign(d.metadata.dir)*t*.95;
+      r.doorsOpen=!r.ride&&open>.85;
+      r.drawT=(r.drawT||0)+dt;
+      if(r.drawT>.35){r.drawT=0;drawSigns();}
+    };
+    r.walkable=(x,z)=>{
+      if(r.aboard)return x>TX-2.6&&x<TX+2.6&&z>-18&&z<18;
+      return x<1.05;
+    };
+    r.prompt=()=>{
+      if(r.ride)return 'Riding to '+SUBWAY_STATIONS[r.ride.next]+'…';
+      if(r.aboard)return r.doorsOpen?'E · Hop off the train':'Doors closed · hold on';
+      if(r.doorsOpen&&Math.abs(player.z)<18&&player.x>-10)return 'E · Board the train';
+      const p=r.clock%SUBWAY_CYCLE;
+      return 'Next train '+(p<4?'arriving…':p<13?'now boarding':Math.ceil(SUBWAY_CYCLE-p+4)+'s');
+    };
+    r.interact=()=>{
+      if(r.ride)return;
+      if(r.aboard){
+        if(r.doorsOpen){r.aboard=false;player.x=-1.5;player.z=clamp(player.z,-16,16);hudStatus('Hopped off at '+SUBWAY_STATIONS[r.station]);}
+        return;
+      }
+      if(r.doorsOpen&&Math.abs(player.z)<18&&player.x>-10){
+        r.aboard=true;player.x=TX-1.2;
+        awardExplorerPoints(r.visited?3:10,'Boarded the Blue Line');r.visited=true;
+        hudStatus('Aboard · the train leaves in a few seconds');
+        return;
+      }
+      const s=nearRoomSpot(r);if(s)useRoomSpot(s);
+    };
+    r.title='Subway · Blue Line';
+    r.update(0);drawSigns();
+    player.x=-6;player.z=-8;player.h=Math.PI/2;player.speed=0;
+    cam.position.set(player.x,r.baseY+1.82,player.z);hudStatus('Subway · Blue Line · a train arrives every 20 seconds');
   }
   function walkInside(dt){
     player.h+=steering()*2.3*dt;
     player.speed=throttle()*3;
-    if(room.subway && room.riding){
-      room.subwayTrain.position.z += dt*8;
-      if(room.subwayTrain.position.z>30)room.subwayTrain.position.z=-30;
-      cam.position.set(room.subwayTrain.position.x,-238.38,room.subwayTrain.position.z);
-      cam.setTarget(new V3(room.subwayTrain.position.x,-238.53,room.subwayTrain.position.z+5));
-      $('spd').textContent=Math.round(8*3.6);$('mode').textContent='Subway Blue Line · Riding';
-      $('times').textContent='Stops: West Market · River · Central';
-      $('alt').textContent=$('status').textContent='';
-      $('condition').hidden=true;$('flash').textContent='E · Exit train';
-      $('keysHelp').textContent='Blue Line · E exit train';
-      return;
-    }
-    const valid=(x,z)=>!room.obstacles.some(b=>Math.abs(x-b.x)<b.w && Math.abs(z-b.z)<b.d) && (!room.walkable||room.walkable(x,z));
-    const limits=room.subway?{x:11.6,zMin:-35,zMax:35}:room.airport?{x:60,zMin:-12,zMax:48}:room.condo?{x:14.6,zMin:-19.4,zMax:19.4}:{x:4.6,zMin:-4.1,zMax:4.1};
+    if(room.walkLocked?.())player.speed=0;
+    if(room.update)room.update(dt);
+    if(room.doors?.length)updateRoomDoors(dt);
+    if(room.groundAt){const gy=room.groundAt(player.x,player.z);room.lift+=(gy-room.lift)*Math.min(1,14*dt);}
+    const valid=(x,z)=>!room.obstacles.some(b=>(b.level==null||b.level===room.level)&&Math.abs(x-b.x)<b.w && Math.abs(z-b.z)<b.d) && (!room.walkable||room.walkable(x,z));
+    const limits=room.generic?room.limits:room.airport?{x:60,zMin:-12,zMax:48}:{x:4.6,zMin:-4.1,zMax:4.1};
     const x=clamp(player.x+Math.sin(player.h)*dt*player.speed,-limits.x,limits.x);
     const z=clamp(player.z+Math.cos(player.h)*dt*player.speed,limits.zMin,limits.zMax);
     if(valid(x,player.z)) player.x=x;
     if(valid(player.x,z)) player.z=z;
-    roomCamera(room.baseY,1.62);
+    roomCamera(room.baseY+(room.lift||0),1.62);
     if(room.airport){room.boardClock+=dt;if(room.boardClock>1){room.boardClock=0;room.drawBoard();}}
     $('spd').textContent=Math.round(Math.abs(player.speed)*3.6);
-    $('mode').textContent=room.subway?'Subway Blue Line · Station':room.airport?(room.inCabin()?'Airliner cabin':'Airport terminal'):room.condo?(properties.suite?'Condo Suite 12B · Inside':'Harbour Condo · Inside'):'House '+room.home.number+' · Inside';
-    $('times').textContent=$('alt').textContent=$('status').textContent='';
-    $('condition').hidden=true;$('flash').textContent=room.subway?'E · Leave subway':room.airport?(room.inCabin()?'E · Take off':'E · Leave terminal'):room.condo?'E · Leave condo':'E · Leave house';
-    $('keysHelp').textContent=room.subway?'W/S walk · A/D turn · Explore · E on train / leave station':room.airport?'W/S walk · A/D turn · drag to look · wheel to zoom · gate A1 east end · E at the cabin to fly':room.condo?'W/S walk · A/D turn · Elevator/stairs/suites · E outside':'W/S walk · A/D turn · E outside';
+    let prompt;
+    if(room.generic){
+      const sp=nearRoomSpot(room),ex=room.exitSpot;
+      prompt=room.prompt?room.prompt():sp?'E · '+sp.label:(ex&&Math.hypot(player.x-ex.x,player.z-ex.z)<3.2)?'E · Leave':'';
+      $('mode').textContent=room.title;
+      $('keysHelp').textContent=room.help;
+    }else{
+      $('mode').textContent=room.airport?(room.inCabin()?'Airliner cabin':'Airport terminal'):'House '+room.home.number+' · Inside';
+      prompt=room.airport?(room.inCabin()?'E · Take off':'E · Leave terminal'):'E · Leave house';
+      $('keysHelp').textContent=room.airport?'W/S walk · A/D turn · drag to look · wheel to zoom · gate A1 east end · E at the cabin to fly':'W/S walk · A/D turn · drag to look · E outside';
+    }
+    $('alt').textContent='';$('times').textContent='';
+    $('condition').hidden=true;$('flash').textContent=prompt;
   }
   function interact(){
     if(!game.running || game.paused)return;
@@ -5062,10 +5549,13 @@ body.insideER #c{position:fixed;bottom:0}
       else if(player.z<-3&&Math.abs(player.x)<1.6)leaveHouse();
       return;
     }
-    if(room?.subway){
-      if(room.riding){room.riding=false;hudStatus('Exited subway train');}
-      else if(Math.hypot(player.x-room.subwayTrain.position.x,player.z-room.subwayTrain.position.z)<16){room.riding=true;hudStatus('Riding Blue Line');}
-      else leaveHouse();
+    if(room?.generic){
+      if(room.interact){room.interact();return;}
+      const sp=nearRoomSpot(room);
+      if(sp){useRoomSpot(sp);return;}
+      const ex=room.exitSpot;
+      if(ex&&Math.hypot(player.x-ex.x,player.z-ex.z)<3.2){leaveHouse();return;}
+      hudStatus('Nothing to use here · walk to the exit doors to leave');
       return;
     }
     if(room?.airport){
