@@ -2040,9 +2040,12 @@ body.insideER #c{position:fixed;bottom:0}
     r.parent = parent;
     part('chimney', 0.8, 2.6, 0.8, x + sw * 0.25, h + 1.8, z - sd * 0.25, mat('#8a5a4a', 0.1), parent);
     const door=z+sd/2;
-    homes.push({x,door,number:homes.length+1});
-    detail(x,1.24,door+0.09,1.55,2.48,0.16,mat('#008b88',0.28));
-    detail(x+0.48,1.14,door+0.2,0.16,0.16,0.12,emissiveMat('#ffd581'));
+    // real hinged door so it can swing open as you walk up (the frame stays as thin-instanced trim)
+    const hinge=new BABYLON.TransformNode('houseDoorHinge',scene);hinge.parent=parent;hinge.position.set(x-0.78,0,door+0.09);
+    part('houseDoor',1.55,2.48,0.16,0.78,1.24,0,mat('#008b88',0.28),hinge);
+    part('houseDoorKnob',0.16,0.16,0.14,1.26,1.14,0.12,emissiveMat('#ffd581'),hinge);
+    homes.push({x,door,number:homes.length+1,hinge,open:0});
+    detail(x,1.24,door-0.02,1.7,2.56,0.04,mat('#0a2e2d',0.3));
     detail(x,2.65,door+0.17,1.89,0.18,0.45,emissiveMat('#ffd581'));
     addBuildingCollider(x, z, sw, sd, h + 4);
     if (rnd() < 0.7) {
@@ -3070,11 +3073,27 @@ body.insideER #c{position:fixed;bottom:0}
     showSpotPanel(spot, 'Passenger ferry · ' + stop.name, 'Free water taxi between the mainland, both resort islands and the islets. Where to?',
       dests.map(d => ({ label: d.name, run: () => ferryTo(d) })));
   }
+  // Ride the ferry: the screen fades to a sailing card, the crossing takes a few seconds, then you step off at the pier.
+  let ferryBusy = false;
   function ferryTo(stop) {
     hideFeaturePanel(); isle.open = null;
-    player.x = stop.x; player.z = stop.z; player.h = stop.h; player.speed = 0;
-    hudStatus('Passenger ferry · arrived at ' + stop.name);
-    if (!isle.visited.has(stop.id)) { isle.visited.add(stop.id); awardExplorerPoints(5, 'New ferry stop'); }
+    if (ferryBusy) return;
+    ferryBusy = true;
+    let el = document.getElementById('ferryFade');
+    if (!el) {
+      el = document.createElement('div'); el.id = 'ferryFade';
+      el.style.cssText = 'position:fixed;inset:0;z-index:50;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;background:linear-gradient(#0c4a6e,#0e7490);color:#e0f2fe;font:700 26px system-ui,sans-serif;opacity:0;pointer-events:none;transition:opacity .7s';
+      document.body.appendChild(el);
+    }
+    el.innerHTML = '<div style="font-size:54px">⛴</div><div>Sailing to ' + stop.name + '…</div><div style="font:500 15px system-ui;opacity:.8">Free water taxi · hold tight</div>';
+    el.style.opacity = '1';
+    hudStatus('Passenger ferry · sailing to ' + stop.name);
+    setTimeout(() => {
+      player.x = stop.x; player.z = stop.z; player.h = stop.h; player.speed = 0;
+      hudStatus('Passenger ferry · arrived at ' + stop.name);
+      if (!isle.visited.has(stop.id)) { isle.visited.add(stop.id); awardExplorerPoints(5, 'New ferry stop'); }
+      el.style.opacity = '0'; ferryBusy = false;
+    }, 3200);
   }
   function openSpotPanel(spot, title, text, actions) { showSpotPanel(spot, title, text, actions); }
   function registerSpots() {
@@ -4718,6 +4737,17 @@ body.insideER #c{position:fixed;bottom:0}
 
   const homes=[];
   let room=null;
+  // Front doors swing open as you walk up to them (only houses within a few metres are touched each frame).
+  function updateHouseDoors(dt){
+    if(room||!homes.length)return;
+    for(const h of homes){
+      if(!h.hinge)continue;
+      const near=Math.abs(player.x-h.x)<6&&player.z>h.door-1&&player.z<h.door+7;
+      if(!near&&h.open<.002)continue;
+      h.open+=((near?1:0)-h.open)*Math.min(1,6*dt);
+      h.hinge.rotation.y=1.45*h.open;
+    }
+  }
   function nearbyHouse(){
     if(room || player.mode!=='walk')return null;
     return homes.find(h=>Math.abs(player.x-h.x)<1.95 && player.z>h.door && player.z<h.door+3);
@@ -7374,6 +7404,7 @@ body.insideER #c{position:fixed;bottom:0}
       updatePets(dt,t);
       updateIslands(dt);
       updateDistrict(dt);
+      updateHouseDoors(dt);
       // Raise the near plane with altitude so thin layers (lake, farmland, roads) don't z-fight from the air.
       cam.minZ = cam.position.y > 40 ? Math.min(3, Math.max(0.2, (cam.position.y - 20) * 0.006)) : 0.2;
       updateTraffic(dt);

@@ -119,17 +119,49 @@ Press M again to follow. The simulation continues while you move the camera.
 
 Across from the main ER in each generated city, look for the cyan Arcade sign.
 Use **Start at Arcade** to spawn at the door, or **Find Arcade** for a bearing
-and distance. Press E outside to enter. Inside, use W/S to walk, A/D to turn,
-and Z/X to sidestep. Walk up to a machine and press E, click the cabinet, or
-press its number. Choose Start game or press Space.
+and distance. Press E outside to enter the 40 x 30 m hall, which has 17 cabinets
+in themed zones. Inside, W/S walks, A/D turns, Z/X sidesteps, dragging looks
+around and the wheel zooms. Walk up to a machine and press E, click the cabinet
+or press its number. Choose Start game or press Space.
 
-| Cabinet | Game | Controls |
-| --- | --- | --- |
-| 1 | Night Shift | Steer around traffic with A/D or the pointer |
-| 2 | Sky Thread | Hold Space or press the screen to climb through gates |
-| 3 | Pulse Grid | Click glowing targets before they fade |
-| 4 | Orbit Haul | Collect crystals and dodge mines with A/D or the pointer |
-| 5 | Prism Break | Move the paddle with A/D or the pointer |
+Games include Night Shift, Sky Thread, Pulse Grid, Orbit Haul, Prism Break, FlipIt,
+Endless Downhill, Neon Breakout, Purple Circles, Metric Tower Defense, New Sky,
+Holdout, Blocky Snake, Neon Pong, Memory Match, Whack-a-Block and Block Stack
+(the standalone pages `snake.html`, `pong.html`, `memory.html`, `whack.html` and
+`stack.html` can also be opened directly).
 
 High scores save in this browser when storage is available. Esc closes a game.
 Walk out the marked exit, press Esc in the hall or use **Exit to city** to return.
+
+## Places you can walk into
+
+Every interior hides the city while you are inside. Drag to look around, use the
+wheel to zoom, and press **E** at glowing markers. The first use of most spots
+awards Explorer Points.
+
+| Place | Where | What is inside |
+| --- | --- | --- |
+| Airport terminal | Mainland terminal, island airport and runway-side gate | Live departures boards, windows onto the apron, a jet bridge and a walkable airliner cabin. Press E in the cabin to fly to the resort airport |
+| Subway | River Line station entrance | A tunnel platform with a train every 20 seconds. Board when the doors open, ride to the next station and hop off |
+| Condos and hotel | Harbour Condo, Maple Towers, Sunset Heights, Grand Hotel | Lobby with pool, hot tub and gym, working stairs and elevator, swinging suite doors and a sky lounge |
+| Supermarkets, mall, pet store | Mainland, island and Blocktown | Aisles, food court, aquariums and roaming pets, checkouts and sliding doors |
+| Houses | Every house | Front doors swing open as you approach |
+
+The loading screen is animated and shows tips while the city builds. The Ferry
+(any pier) fades to a sailing card, then drops you at the destination pier.
+
+## Blocktown
+
+East of the highway ring, past the condo outskirts, a blocky downtown has paved
+roads with crosswalks and street lamps. It includes:
+
+- **City Stadium** - a soccer match is always on. Score and clock follow a 10
+  minute cycle, goals trigger a celebration, and you can walk up the stands.
+- **Block Arena** - a band plays all the time with beams, an LED wall, a dancing
+  crowd and synthesized music. Dance in the pit or watch from the balcony.
+- **Blocktown Mall** with a large parking lot, plus a corner supermarket and a
+  four-deck parking garage.
+- **Parks** with a pond and fountain, playground, gazebo and picnic tables, a
+  neighbourhood soccer pitch with players, a basketball court and a skate park.
+- **Classic downtown** - brick apartments, a columned bank, the Grand Hotel, a
+  cinema, a diner and a clock tower whose hands follow real time.
