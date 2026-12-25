@@ -669,9 +669,10 @@ body.insideER #c{position:fixed;bottom:0}
   function winTex(uB, vB) {
     const key = uB + 'x' + vB;
     if (winCache[key]) return winCache[key];
-    const diff = new BABYLON.DynamicTexture('wd' + key, { width: 256, height: 256 }, scene, true);
-    const lit = new BABYLON.DynamicTexture('wl' + key, { width: 256, height: 256 }, scene, true);
+    const diff = new BABYLON.DynamicTexture('wd' + key, { width: 512, height: 512 }, scene, true);
+    const lit = new BABYLON.DynamicTexture('wl' + key, { width: 512, height: 512 }, scene, true);
     const dc = diff.getContext(), lc = lit.getContext();
+    dc.scale(2, 2); lc.scale(2, 2);
     dc.fillStyle = '#ffffff'; dc.fillRect(0, 0, 256, 256);
     lc.fillStyle = '#000000'; lc.fillRect(0, 0, 256, 256);
     let s = 17+uB*97+vB*47;
@@ -688,6 +689,9 @@ body.insideER #c{position:fixed;bottom:0}
       }
     }
     diff.update(); lit.update();
+    const anisotropy = Math.min(8, engine.getCaps().maxAnisotropy || 1);
+    diff.anisotropicFilteringLevel = anisotropy;
+    lit.anisotropicFilteringLevel = anisotropy;
     diff.uScale = uB; diff.vScale = vB;
     lit.uScale = uB; lit.vScale = vB;
     diff.wrapU = diff.wrapV = lit.wrapU = lit.wrapV = BABYLON.Texture.WRAP_ADDRESSMODE;
