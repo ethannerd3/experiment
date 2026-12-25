@@ -3980,6 +3980,8 @@ body.insideER #c{position:fixed;bottom:0}
       if (r < 2.5) m.addLODLevel(170, null);
       else if (r < 6) m.addLODLevel(380, null);
       else if (r < 14) m.addLODLevel(900, null);
+      else if (r < 36) m.addLODLevel(1800, null);
+      else if (r < 90) m.addLODLevel(3200, null);
     }
   }
 
@@ -4132,6 +4134,13 @@ body.insideER #c{position:fixed;bottom:0}
         const p = ringPos(t.s);
         t.root.position.set(p.x, 0, p.z);
         t.root.rotation.y = p.h;
+      }
+      if (t.kind !== 'downtown') {
+        const focus = player.mode === 'walk' ? player : car;
+        const dx = t.root.position.x - focus.x, dz = t.root.position.z - focus.z;
+        const close = dx * dx + dz * dz < 700 ** 2;
+        if (t.visible !== close) { t.visible = close; t.root.setEnabled(close); }
+        if (!close) continue;
       }
       // traffic pushes the player's vehicle aside
       if (!hospitalFrame && player.mode === 'vehicle' && !isPlaneVehicle() && vehKind !== 'heli' && vehKind !== 'boat') {
