@@ -963,6 +963,7 @@ body.insideER #c{position:fixed;bottom:0}
     },
     objbus: {
       url: 'assets/models/obj/bus.obj',
+      paints: { Bottom: '#2b3340', Bumper: '#9aa3ad', Details: '#222a35', Lights: '#fff1a8!', Material: '#e8a317', Top: '#f2b51f', Windows: '#79c3ea' },
       targetLen: 9.5,
       rotationY: -Math.PI / 2,
       cockpit: { forward: 3.6, height: 2.5, side: -0.7 },
@@ -970,12 +971,14 @@ body.insideER #c{position:fixed;bottom:0}
     },
     objtrain: {
       url: 'assets/models/obj/train.obj',
+      paints: { Black: '#222831', Outside: '#2f6fd0', Top: '#cfd6de', Windows: '#79c3ea' },
       targetLen: 9.5,
       cockpit: { forward: 3.4, height: 1.8, side: -0.45 },
       r: 2.8
     },
     plane: {
       url: 'assets/models/obj/saab340.obj',
+      airlinerPaint: true,
       targetLen: 38.6,
       cockpit: { forward: 8.5, height: 3.1, side: -0.35 },
       r: 3.2,
@@ -1458,12 +1461,19 @@ body.insideER #c{position:fixed;bottom:0}
     const skin = mat('#d6a77a', 0.1), shirt = mat('#2563eb', 0.4), trousers = mat('#1f2937', 0.2), shoes = mat('#111318', 0.05);
     vpart('torso', 0.72, 1.05, 0.38, 0, 1.55, 0, shirt, v);
     vpart('head', 0.48, 0.48, 0.48, 0, 2.28, 0, skin, v);
-    vpart('legL', 0.28, 0.9, 0.32, -0.21, 0.55, 0, trousers, v);
-    vpart('legR', 0.28, 0.9, 0.32, 0.21, 0.55, 0, trousers, v);
-    vpart('shoeL', 0.34, 0.18, 0.58, -0.21, 0.12, 0.12, shoes, v);
-    vpart('shoeR', 0.34, 0.18, 0.58, 0.21, 0.12, 0.12, shoes, v);
-    vpart('armL', 0.22, 0.92, 0.22, -0.48, 1.55, 0, skin, v);
-    vpart('armR', 0.22, 0.92, 0.22, 0.48, 1.55, 0, skin, v);
+    const limb = (name, w, h, d, px, py, mat1, shoe) => {
+      const pivot = new BABYLON.TransformNode(name, scene); pivot.parent = v; pivot.position.set(px, py, 0);
+      vpart(name + 'Part', w, h, d, 0, -h / 2, 0, mat1, pivot);
+      if (shoe) vpart(name + 'Shoe', 0.34, 0.18, 0.58, 0, -h + 0.1, 0.12, shoe, pivot);
+      return pivot;
+    };
+    v.limbs = {
+      legL: limb('legL', 0.28, 0.9, 0.32, -0.21, 1.0, trousers, shoes),
+      legR: limb('legR', 0.28, 0.9, 0.32, 0.21, 1.0, trousers, shoes),
+      armL: limb('armL', 0.22, 0.92, 0.22, -0.48, 2.0, skin),
+      armR: limb('armR', 0.22, 0.92, 0.22, 0.48, 2.0, skin),
+      torso: v.getChildren().find(n => n.name === 'torso'), head: v.getChildren().find(n => n.name === 'head')
+    };
     return v;
   }
 
@@ -1475,23 +1485,93 @@ body.insideER #c{position:fixed;bottom:0}
     const shoes = mat('#111318', 0.05);
     const torso = vpart('torso', 0.46, 0.72, 0.22, 0, 1.25, 0, shirt, root);
     const head = vpart('head', 0.34, 0.34, 0.34, 0, 1.85, 0, skin, root);
-    const leftArm = vpart('armL', 0.13, 0.68, 0.13, -0.34, 1.26, 0, skin, root);
-    const rightArm = vpart('armR', 0.13, 0.68, 0.13, 0.34, 1.26, 0, skin, root);
-    const leftLeg = vpart('legL', 0.15, 0.72, 0.17, -0.15, 0.53, 0, trousers, root);
-    const rightLeg = vpart('legR', 0.15, 0.72, 0.17, 0.15, 0.53, 0, trousers, root);
-    vpart('shoeL', 0.19, 0.12, 0.32, -0.15, 0.13, 0.08, shoes, root);
-    vpart('shoeR', 0.19, 0.12, 0.32, 0.15, 0.13, 0.08, shoes, root);
+    const limb = (name, w, h, d, px, py, mat1, shoe) => {
+      const pivot = new BABYLON.TransformNode(name, scene); pivot.parent = root; pivot.position.set(px, py, 0);
+      vpart(name + 'Part', w, h, d, 0, -h / 2, 0, mat1, pivot);
+      if (shoe) vpart(name + 'Shoe', 0.19, 0.12, 0.32, 0, -h + 0.04, 0.08, shoe, pivot);
+      return pivot;
+    };
+    const leftArm = limb('armL', 0.13, 0.68, 0.13, -0.34, 1.6, skin);
+    const rightArm = limb('armR', 0.13, 0.68, 0.13, 0.34, 1.6, skin);
+    const leftLeg = limb('legL', 0.15, 0.72, 0.17, -0.15, 0.89, trousers, shoes);
+    const rightLeg = limb('legR', 0.15, 0.72, 0.17, 0.15, 0.89, trousers, shoes);
     root.scaling.setAll(scale);
     return { root, torso, head, leftArm, rightArm, leftLeg, rightLeg };
   }
 
+  // Walk cycle driven by distance walked: legs and arms swing from the hips and shoulders, the body bobs and leans into
+  // the movement, the head stays level, and an idle breathing sway takes over when standing still.
+  let walkAmp = 0, walkTurn = 0, lastWalkH = 0;
+  function animatePlayer(dt, t) {
+    const L = playerVisual?.limbs; if (!L || !walkRoot.isEnabled()) return;
+    const sp = Math.min(1.6, Math.abs(player.speed) / 4.8);
+    walkAmp += (sp - walkAmp) * Math.min(1, 9 * dt);
+    const dh = Math.atan2(Math.sin(player.h - lastWalkH), Math.cos(player.h - lastWalkH)); lastWalkH = player.h;
+    walkTurn += ((dt > 0 ? dh / dt : 0) - walkTurn) * Math.min(1, 8 * dt);
+    const ph = player.bob * 1.9, sw = Math.sin(ph) * 0.85 * walkAmp * (player.speed < 0 ? -1 : 1);
+    const breathe = Math.sin(t * 1.9) * (1 - Math.min(1, walkAmp * 3));
+    L.legL.rotation.x = sw; L.legR.rotation.x = -sw;
+    L.armL.rotation.x = -sw * 0.9 + breathe * 0.04; L.armR.rotation.x = sw * 0.9 + breathe * 0.04;
+    L.armL.rotation.z = -0.06 - Math.abs(breathe) * 0.03; L.armR.rotation.z = 0.06 + Math.abs(breathe) * 0.03;
+    playerVisual.position.y = Math.abs(Math.cos(ph)) * 0.09 * walkAmp - 0.02 * breathe;
+    playerVisual.rotation.x = 0.1 * walkAmp * (player.speed < 0 ? -0.5 : 1);
+    playerVisual.rotation.z = clamp(-walkTurn * 0.05, -0.12, 0.12) * Math.min(1, walkAmp + .2);
+    if (L.torso) L.torso.scaling.y = 1 + breathe * 0.012;
+    if (L.head) { L.head.rotation.x = -playerVisual.rotation.x * 0.8; L.head.position.y = 2.28 + breathe * 0.008; }
+  }
+
   async function importOBJ(src, targetLen, flip, rotationY = 0, preset = null) {
-    const res = await BABYLON.SceneLoader.ImportMeshAsync('', '', src, scene, null, '.obj');
+    // Load from the file's own folder, so Bus.mtl / Train.mtl / model.mtl resolve (they 404'd from the site root before).
+    let rootUrl = '', file = src;
+    if (typeof src === 'string' && !/^(blob|data):/.test(src)) {
+      const cut = src.lastIndexOf('/');
+      if (cut >= 0) { rootUrl = src.slice(0, cut + 1); file = src.slice(cut + 1); }
+    }
+    const res = await BABYLON.SceneLoader.ImportMeshAsync('', rootUrl, file, scene, null, '.obj');
     const node = new BABYLON.TransformNode('objModel', scene);
     res.meshes.forEach(m => { if (!m.parent) m.parent = node; });
     const meshes = res.meshes.filter(m => m.getTotalVertices() > 0);
     if (!meshes.length) throw new Error('no geometry in OBJ');
     const fallbackMaterial = preset && preset.material ? mat(preset.material, preset.specular || 0.2) : null;
+    // Some OBJ files (the Saab 340 and the helicopter) carry no normals and no material, which rendered as a flat white
+    // silhouette. Build smooth normals and give such meshes a plain painted material.
+    const plainMaterial = mat('#d9e0e6', 0.25);
+    meshes.forEach(m => {
+      if (!m.getVerticesData(BABYLON.VertexBuffer.NormalKind) && m.getIndices()) {
+        const pos = m.getVerticesData(BABYLON.VertexBuffer.PositionKind), nrm = [];
+        BABYLON.VertexData.ComputeNormals(pos, m.getIndices(), nrm);
+        m.setVerticesData(BABYLON.VertexBuffer.NormalKind, nrm);
+      }
+      if (!m.material) m.material = plainMaterial;
+      const mt = m.material;
+      if (mt && mt.ambientColor) mt.ambientColor = C3(0, 0, 0);         // Blender MTLs ship Ka = 1, which washes everything out
+      const paint = preset?.paints?.[mt?.name];
+      if (paint) {
+        const glow = paint.endsWith('!'), c = BABYLON.Color3.FromHexString(glow ? paint.slice(0, -1) : paint);
+        mt.diffuseColor = c; if (glow) mt.emissiveColor = c;
+        mt.specularColor = C3(0.25, 0.25, 0.25);
+      }
+    });
+    if (preset?.airlinerPaint) {
+      // The Saab is one unpainted mesh: tint it by height and tail position (grey belly, white cabin, blue tail fin).
+      const m = meshes[0], pos = m.getVerticesData(BABYLON.VertexBuffer.PositionKind), col = [];
+      let finZ = 0, n = 0;
+      for (let i = 0; i < pos.length; i += 3) if (pos[i + 1] > 5) { finZ += pos[i + 2]; n++; }
+      finZ = n ? finZ / n : 0;
+      const nose = finZ > 0 ? -1 : 1;
+      for (let i = 0; i < pos.length; i += 3) {
+        const x = pos[i], y = pos[i + 1], z = pos[i + 2];
+        let c = [0.82, 0.85, 0.88];
+        if (y < 1.5) c = [0.22, 0.25, 0.3];
+        else if (y < 2.6) c = [0.55, 0.58, 0.62];
+        if (y > 4.1 && (z - finZ) * nose < 2.2) c = [0.1, 0.25, 0.66];
+        if (Math.abs(y - 3.3) < 0.09 && Math.abs(x) < 1.4) c = [0.1, 0.25, 0.66];          // cheat line
+        col.push(c[0], c[1], c[2], 1);
+      }
+      m.setVerticesData(BABYLON.VertexBuffer.ColorKind, col);
+      m.useVertexColors = true;
+      m.material = mat('#ffffff', 0.3);
+    }
     let mn = new V3(Infinity, Infinity, Infinity), mx = new V3(-Infinity, -Infinity, -Infinity);
     meshes.forEach(m => {
       m.computeWorldMatrix(true);
@@ -8247,8 +8327,21 @@ body.insideER #c{position:fixed;bottom:0}
   // Adaptive resolution: on a slow GPU render fewer pixels instead of dropping frames.
   let govT = 0, govFrames = 0, govLevel = 1;
   let last = performance.now();
+  let seenRoom = false, fadeEl = null;
   engine.runRenderLoop(() => {
     const now = performance.now();
+    if (seenRoom !== !!room) {
+      seenRoom = !!room;
+      if (!fadeEl) {
+        fadeEl = document.createElement('div');
+        fadeEl.style.cssText = 'position:fixed;inset:0;z-index:40;background:#05070b;opacity:0;pointer-events:none';
+        document.body.appendChild(fadeEl);
+      }
+      if (game.running) {
+        fadeEl.style.transition = 'none'; fadeEl.style.opacity = '.85';
+        requestAnimationFrame(() => requestAnimationFrame(() => { fadeEl.style.transition = 'opacity .45s ease-out'; fadeEl.style.opacity = '0'; }));
+      }
+    }
     govFrames++;
     if (now - govT > 2500) {
       const fps = govFrames * 1000 / (now - govT);
@@ -8303,6 +8396,7 @@ body.insideER #c{position:fixed;bottom:0}
       carRoot.rotation.z = flying ? -plane.roll : motion.roll;
       walkRoot.position.set(player.x, archipelago.surface(player.x,player.z), player.z);
       walkRoot.rotation.y = player.h;
+      animatePlayer(dt, t);
       if(carVisual)carVisual.setEnabled(!inFlightDeck());
       carRoot.setEnabled(!service && game.mode !== 'firstperson');
       walkRoot.setEnabled(game.mode === 'walk' && player.mode === 'walk');

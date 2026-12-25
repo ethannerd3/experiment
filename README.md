@@ -25,7 +25,7 @@ camera. The bus, train, and urban OBJ assets are also available to the game.
 | File | Model | Source and license |
 | --- | --- | --- |
 | `assets/models/obj/saab340.obj` | Saab 340B exterior | Converted from [FGMEMBERS-TERRAGIT/terraGIT](https://github.com/FGMEMBERS-TERRAGIT/terraGIT), GPL-2.0 (`licenses/SAAB340-GPL-2.txt`) |
-| `assets/models/obj/cockpit-xplane.obj` | Cessna cockpit | [zeta976/Cessna-152](https://github.com/zeta976/Cessna-152), CC BY-NC 4.0 (`licenses/Cessna-152-LICENSE.txt`) |
+| `assets/models/obj/cockpit-xplane.obj` | Cessna cockpit (X-Plane OBJ8 format, not Wavefront, and not loaded by the game at the moment) | [zeta976/Cessna-152](https://github.com/zeta976/Cessna-152), CC BY-NC 4.0 (`licenses/Cessna-152-LICENSE.txt`) |
 | `assets/models/obj/uh60.obj` | Sikorsky UH-60 | [Vyrtuoz/Tacview](https://github.com/Vyrtuoz/Tacview), GPL-3.0 (`licenses/UH60-GPL-3.txt`) |
 | `assets/models/obj/suv.obj` | SUV | [LonePineGames/newcity-public](https://github.com/LonePineGames/newcity-public), CC BY-NC-SA 4.0 (`licenses/SUV-CC-BY-NC-SA-4.txt`) |
 | `assets/models/obj/bus.obj`, `train.obj`, `urban.obj` | Bus, train, and urban scene | [ladybug-tools/3d-models](https://github.com/ladybug-tools/3d-models), MIT (`licenses/Ladybug-3D-MODELS-MIT.txt`) |
@@ -186,3 +186,10 @@ roads with crosswalks and street lamps. It includes:
 - **Townsfolk** stroll the sidewalks, and **Start in Blocktown** on the start menu spawns you in the plaza.
 - **Classic downtown** - brick apartments, a columned bank, the Grand Hotel, a
   cinema, a diner and a clock tower whose hands follow real time.
+
+## OBJ models and animation notes
+
+- OBJ files now load from their own folder, so `Bus.mtl`, `Train.mtl` and `model.mtl` resolve (they used to 404 from the site root).
+- Models with no normals or materials (the Saab 340 and parts of the UH-60) get smooth normals and a plain material, instead of rendering as a flat white silhouette. The bus and train are painted by material name, and the Saab is tinted by height.
+- The on-foot character and the street pedestrians swing their arms and legs from the shoulders and hips. The player also bobs, leans into the walk, tilts into turns and breathes when standing still.
+- The screen cross-fades whenever you go into or come out of an interior.
