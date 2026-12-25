@@ -871,6 +871,36 @@ body.insideER #c{position:fixed;bottom:0}
       }
     }
   }
+  function makeDaySky() {
+    const mesh=BABYLON.MeshBuilder.CreateSphere('day sky',{diameter:20000,segments:32,sideOrientation:BABYLON.Mesh.BACKSIDE},scene);
+    mesh.infiniteDistance=true;mesh.isPickable=false;mesh.applyFog=false;
+    const pos=mesh.getVerticesData(BABYLON.VertexBuffer.PositionKind);
+    const uv=mesh.getVerticesData(BABYLON.VertexBuffer.UVKind);
+    for(let i=0;i<uv.length/2;i++)uv[2*i+1]=0.5+Math.asin(clamp(pos[3*i+1]/3700,-1,1))/Math.PI;
+    mesh.setVerticesData(BABYLON.VertexBuffer.UVKind,uv);
+    const texture=new BABYLON.DynamicTexture('daySkyGradient',{width:1024,height:512},scene,true);
+    const material=new BABYLON.StandardMaterial('day sky material',scene);
+    material.disableLighting=true;material.emissiveTexture=texture;material.disableDepthWrite=true;
+    mesh.material=material;
+    return {mesh,texture};
+  }
+  function updateDaySky(daySky,colors) {
+    const c=daySky.texture.getContext(),shade=f=>{
+      const toHex=v=>Math.round(clamp(v,0,1)*255).toString(16).padStart(2,'0');
+      return '#'+colors.map(v=>toHex(v*f)).join('');
+    };
+    const gradient=c.createLinearGradient(0,0,0,512);
+    gradient.addColorStop(0,shade(.48));gradient.addColorStop(.58,shade(.82));
+    gradient.addColorStop(.86,shade(1.04));gradient.addColorStop(1,shade(.92));
+    c.fillStyle=gradient;c.fillRect(0,0,1024,512);
+    const sun=sunDir.scale(-1),u=((Math.atan2(sun.x,sun.z)/TAU+1)%1)*1024;
+    const v=(1-(.5+Math.asin(clamp(sun.y,-1,1))/Math.PI))*512;
+    const glow=c.createRadialGradient(u,v,0,u,v,150);
+    glow.addColorStop(0,'rgba(255,239,203,.4)');glow.addColorStop(1,'rgba(255,239,203,0)');
+    c.fillStyle=glow;c.fillRect(u-150,v-150,300,300);
+    daySky.texture.update(true);
+  }
+  let daySky=null;
   function makeNightSky() {
     const sky=BABYLON.MeshBuilder.CreateSphere('night sky',{
       diameter:20000,segments:32,sideOrientation:BABYLON.Mesh.BACKSIDE
@@ -927,6 +957,9 @@ body.insideER #c{position:fixed;bottom:0}
     const clearNight=T.night===1 && env.weather==='clear';
     if(clearNight && !nightSky) nightSky=makeNightSky();
     if(nightSky) nightSky.setEnabled(clearNight);
+    if(!daySky)daySky=makeDaySky();
+    daySky.mesh.setEnabled(!clearNight);
+    if(!clearNight)updateDaySky(daySky,sky);
     setNight(T.night);
     if (W.rain && !room) rain.start(); else rain.stop();
     $('env').textContent = T.label + ' · ' + W.label;
