@@ -545,7 +545,12 @@ body.insideER #c{position:fixed;bottom:0}
 
   // ---------- engine & scene ----------
   const canvas = $('c');
-  const engine = new BABYLON.Engine(canvas, true, { antialias: true });
+  const engine = new BABYLON.Engine(
+    canvas,
+    true,
+    { antialias: true, powerPreference: 'high-performance' },
+    true
+  );
   const scene = new BABYLON.Scene(engine);
   scene.clearColor = new BABYLON.Color4(0.55, 0.74, 0.92, 1);
   scene.fogMode = BABYLON.Scene.FOGMODE_EXP2;
@@ -564,7 +569,7 @@ body.insideER #c{position:fixed;bottom:0}
   sun.orthoLeft = -120; sun.orthoRight = 120; sun.orthoTop = 120; sun.orthoBottom = -120;
   sun.shadowMinZ = 1; sun.shadowMaxZ = 500;
   const shadowGen = new BABYLON.ShadowGenerator(1024, sun);
-  shadowGen.getShadowMap().refreshRate = 2;   // the sun never moves, so half-rate shadows are indistinguishable
+  shadowGen.getShadowMap().refreshRate = 3;
   shadowGen.usePercentageCloserFiltering = true;
   shadowGen.setDarkness(0.4);
   shadowGen.autoUpdateExtends = false;
@@ -5588,8 +5593,8 @@ body.insideER #c{position:fixed;bottom:0}
         for(const sd of [-1,1]){
           const c=new BABYLON.FreeCamera('windowCam'+sd,new V3(0,50,0),scene);
           c.fov=.9;c.minZ=1;c.maxZ=7000;c.layerMask=MASK;
-          const t=new BABYLON.RenderTargetTexture('windowRtt'+sd,{width:768,height:192},scene,false);
-          t.activeCamera=c;t.refreshRate=2;t.renderList=world.getChildMeshes(false).filter(m=>m.getTotalVertices&&m.getTotalVertices()>0||m.thinInstanceCount>0);
+          const t=new BABYLON.RenderTargetTexture('windowRtt'+sd,{width:1024,height:256},scene,false);
+          t.activeCamera=c;t.refreshRate=3;t.renderList=world.getChildMeshes(false).filter(m=>m.getTotalVertices&&m.getTotalVertices()>0||m.thinInstanceCount>0);
           scene.customRenderTargets.push(t);
           const m=new BABYLON.StandardMaterial('windowOut'+sd,scene);m.diffuseColor=C3(0,0,0);m.emissiveTexture=t;m.disableLighting=true;m.fogEnabled=false;
           rtts.push(t);cams.push(c);mats.push(m);
@@ -8324,9 +8329,8 @@ body.insideER #c{position:fixed;bottom:0}
   syncFlightControls();
   hudStatus('Choose a mode and press Start.');
   applyEnv();
-  // Adaptive resolution: on a slow GPU render fewer pixels instead of dropping frames.
-  let govT = 0, govFrames = 0, govLevel = 1;
   let last = performance.now();
+  let nextUiUpdate = 0;
   let seenRoom = false, fadeEl = null;
   engine.runRenderLoop(() => {
     const now = performance.now();
@@ -8340,15 +8344,6 @@ body.insideER #c{position:fixed;bottom:0}
       if (game.running) {
         fadeEl.style.transition = 'none'; fadeEl.style.opacity = '.85';
         requestAnimationFrame(() => requestAnimationFrame(() => { fadeEl.style.transition = 'opacity .45s ease-out'; fadeEl.style.opacity = '0'; }));
-      }
-    }
-    govFrames++;
-    if (now - govT > 2500) {
-      const fps = govFrames * 1000 / (now - govT);
-      govT = now; govFrames = 0;
-      if (game.running) {
-        if (fps < 26 && govLevel < 2) { govLevel = Math.min(2, govLevel + 0.25); engine.setHardwareScalingLevel(govLevel); }
-        else if (fps > 58 && govLevel > 1) { govLevel = Math.max(1, govLevel - 0.25); engine.setHardwareScalingLevel(govLevel); }
       }
     }
     const dt = Math.min(0.05, (now - last) / 1000);
@@ -8403,9 +8398,12 @@ body.insideER #c{position:fixed;bottom:0}
       if(tailRotor)tailRotor.rotation.x+=dt*49;
       if (rotor && !rotor.isDisposed()) rotor.rotation.y += dt * 40;
       for (const g of gearMeshes) if (!g.isDisposed()) g.setEnabled(isPlaneVehicle() && plane.gear);
-      if(service)railHUD();else updateHUD(t);
-      updateERGuide();guideGames();
-      refreshDirector();
+      if (now >= nextUiUpdate) {
+        nextUiUpdate = now + 100;
+        if(service)railHUD();else updateHUD(t);
+        updateERGuide();guideGames();
+        refreshDirector();
+      }
       const deck=inFlightDeck();
       $('deck').hidden=!deck;
       document.body.classList.toggle('pilot',deck);
