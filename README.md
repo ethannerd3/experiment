@@ -137,6 +137,10 @@ Use **Back to Arcade** to return to the hall.
 High scores save in this browser when storage is available. Esc closes a game.
 Walk out the marked exit, press Esc in the hall or use **Exit to city** to return.
 
+### Don't Press 13 — Neon Rush
+
+The arcade's 18th cabinet runs `dontpress13.html`, a Babylon.js browser adaptation of the uploaded Roblox `DontPress13_Rush.rbxlx`. It features a five-by-five tile arena, the Press 13 hard mode (double reward, 60 HP hits), movement and jumping, shields, healing, points/streaks, and survival rounds including Volt, Power Cut, Switch Sides, Laser Sweep, Riptide, Skyfall, The Watcher, Afterimage, Shockwave and Overdrive. This is a standalone single-player adaptation, not a direct execution of Roblox Lua or a Roblox multiplayer server.
+
 ## Places you can walk into
 
 Every interior hides the city while you are inside. Drag to look around, use the
