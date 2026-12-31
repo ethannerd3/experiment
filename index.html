@@ -396,7 +396,7 @@ body.insideER #c{position:fixed;bottom:0}
 
     <h3 class="sect" style="margin-bottom:10px">Quick start</h3>
     <div class="tiles">
-      <button id="startArcade" class="tile t-arcade"><span class="ti">🕹️</span><b>Arcade</b><small>18 cabinets to play</small></button>
+      <button id="startArcade" class="tile t-arcade"><span class="ti">🕹️</span><b>Arcade</b><small>20 cabinets to play</small></button>
       <button id="startResort" class="tile t-resort"><span class="ti">🏝</span><b>Resort islands</b><small>Explore, ferry and shells</small></button>
       <button id="startTown" class="tile t-town"><span class="ti">🏙</span><b>Blocktown</b><small>Mall, stadium and arena</small></button>
       <button id="startER" class="tile t-er"><span class="ti">✚</span><b>Emergency room</b><small>Resus Bay 2</small></button>
@@ -4864,8 +4864,8 @@ body.insideER #c{position:fixed;bottom:0}
     [[4,-8],[5,-3],[6,3],[7,8]].forEach(([i,z])=>set(i,-18.7,z,-Math.PI/2));
     [[8,-8],[9,-3],[11,3],[12,8]].forEach(([i,z])=>set(i,18.7,z,Math.PI/2));
     set(13,-3.6,-1.7,0);set(14,3.6,-1.7,0);set(15,-3.6,1.7,Math.PI);set(16,3.6,1.7,Math.PI);
-    set(17,11.8,-12,0); // Don't Press 13 cabinet
-    set(17,-5.8,13.7,0);
+    set(19,10,-5,0); // Original Don't Press 13
+    set(18,-5.8,13.7,0);set(17,-10,-5,0);
     return slots;
   })();
   function visitArcade(){
