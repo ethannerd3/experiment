@@ -4942,7 +4942,8 @@ body.insideER #c{position:fixed;bottom:0}
       cb(.21,.18,.21,-.65,1.4,-depth/1.4,color,true);
       for(let j=0;j<3;j++)cb(.16,.09,.16,.24+j*.26,1.12,-depth/1.43,j===1?'#fffafa':color,true);
       cb(width*.9,.04,.5,0,.05,-depth/2-.5,color,true); // glowing floor pad where you stand
-      marquee(node,title,0,height-.55,-depth/1.52,huge?5.4:2.34,huge?1:.54,color);
+      marquee(node,'#'+String(i+1).padStart(2,'0')+'  '+title,0,height-.55,-depth/1.52,huge?5.4:2.34,huge?1:.54,color);
+      marquee(node,'#'+String(i+1).padStart(2,'0'),0,height+.36,-depth/2,huge?2.5:1.35,.65,color);
       marquee(node,(i+1<10?'0':'')+(i+1)+' / PLAY',0,1.94,-depth/1.42,huge?3.5:2,1.24,color);
       node.getChildren().forEach(m=>{m.metadata={cabinet:i};});
       cabinetInfo[i]=node;
