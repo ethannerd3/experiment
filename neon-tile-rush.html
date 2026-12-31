@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Neon Tile Rush — Babylon.js Arcade</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;height:100%;overflow:hidden;background:#060c1e;color:#f8fbff;font-family:system-ui,Arial,sans-serif}canvas{width:100%;height:100%;display:block;touch-action:none}
+#hud{position:fixed;inset:10px 10px auto;display:flex;justify-content:space-between;pointer-events:none;gap:10px}#hud>section,#note{padding:10px 14px;border:1px solid #39748b;background:#08172cdb;border-radius:13px;box-shadow:0 8px 28px #0008;backdrop-filter:blur(7px)}
+h1{font-size:clamp(17px,3vw,26px);margin:0;color:#ff6b96}#event{font-weight:850;color:#66f6ce}#hint{font-size:12px;max-width:470px;color:#cbddef;margin:6px 0}#clock{font-size:28px;font-weight:900;color:#ffe19a}#stat{font-size:13px;line-height:1.8;text-align:right;min-width:205px}#stat b{color:#74f5da}#hpbar{display:inline-block;width:85px;height:8px;background:#4a2544;border-radius:8px;overflow:hidden;vertical-align:middle}#hpfill{display:block;width:100%;height:100%;background:#45efbe}
+#note{position:fixed;left:50%;bottom:72px;transform:translateX(-50%);min-width:240px;max-width:90vw;text-align:center;font-size:13px;font-weight:700;pointer-events:none}
+#buttons{position:fixed;bottom:12px;left:12px;right:12px;display:flex;gap:8px;justify-content:space-between;align-items:flex-end;flex-wrap:wrap;pointer-events:none}#buttons>div{display:flex;gap:7px;flex-wrap:wrap;pointer-events:auto}
+button,a.btn{color:#f4ffff;background:#17304b;border:1px solid #5293a6;border-radius:10px;padding:10px 13px;font-weight:800;cursor:pointer;text-decoration:none;font:700 13px system-ui}button:disabled{opacity:.4;cursor:default}#risk{background:#b4214a;border-color:#ff93ad;box-shadow:0 0 20px #f1346550}
+#intro{position:fixed;inset:0;z-index:5;background:#030914dd;display:grid;place-items:center;padding:16px}#intro.hidden{display:none}#card{width:min(530px,100%);padding:28px;text-align:center;border:2px solid #6ff2dd;background:linear-gradient(140deg,#1b2c51,#090f24);border-radius:24px;box-shadow:0 0 90px #44e8db3a}#card h2{color:#ff6586;font-size:clamp(30px,6vw,53px);margin:9px 0}#card p{line-height:1.6;color:#dbecfa}#play{font-size:18px;padding:14px 24px;background:#33cca9;color:#071823;border-color:#a4ffe9}
+#touch{position:fixed;left:12px;right:12px;bottom:100px;display:none;justify-content:space-between;pointer-events:none}#touch .pad{display:grid;grid-template-columns:repeat(3,45px);grid-template-rows:repeat(2,45px);gap:4px;pointer-events:auto}#touch button{padding:0;background:#154b73d9;touch-action:none;user-select:none}#touch #jump{width:84px;height:84px;border-radius:50%;background:#a82750;pointer-events:auto}#touch .blank{visibility:hidden}
+@media(pointer:coarse){#touch{display:flex}#note{bottom:200px}}@media(max-width:540px){#hud{gap:5px}#hud>section{padding:6px}#stat{min-width:125px;font-size:10px}#hint{font-size:10px}#clock{font-size:22px}button,a.btn{font-size:11px;padding:8px}#note{font-size:11px}}
+</style></head><body>
+<canvas id="c" aria-label="Babylon 3D Neon Tile Rush game"></canvas>
+<div id="hud"><section><h1>NEON TILE RUSH ⚡</h1><div id="event">READY FOR FLOOR 1</div><p id="hint">Find safe tiles, dodge hazards, survive!</p><div id="clock">READY</div></section><section id="stat">FLOOR <b id="floor">1</b> · PACE <b id="pace">1</b><br>POINTS <b id="points">0</b> · STREAK <b id="streak">0</b><br>BEST <b id="best">0</b> · HP <b id="health">100</b> <span id="hpbar"><span id="hpfill"></span></span><br>MODE <b id="mode">NORMAL</b> · SHIELD <b id="shield">NO</b></section></div>
+<div id="note">Ready for the next challenge!</div>
+<div id="buttons"><div><button id="risk">🔴 PRESS 13 · 2×</button><button id="guard">🛡 SHIELD · 15</button><button id="heal">💚 HEAL · 10</button></div><div><button id="restart">Restart</button><a class="btn" href="index.html" target="_top">← City / Arcade</a></div></div>
+<div id="touch"><div class="pad"><span class="blank"></span><button data-key="KeyW">▲</button><span class="blank"></span><button data-key="KeyA">◀</button><button data-key="KeyS">▼</button><button data-key="KeyD">▶</button></div><button id="jump" data-key="Space">JUMP</button></div>
+<div id="intro"><div id="card"><div style="font-size:38px">🟢 ⚡ 🔴 ⚡ 🟢</div><h2>NEON TILE RUSH</h2><p>A playable Babylon.js remake of <b>DontPress13_Rush.rbxlx</b>. Survive tile challenges, jump lasers and shockwaves, collect points and build a streak. The red 13 button doubles rewards, but hazards deal <b>60 HP</b> instead of 40!</p><p><b>WASD</b> move · <b>Space</b> jump · <b>Shift</b> sprint · drag to rotate camera · touchscreen controls included.</p><button id="play">START SURVIVING</button></div></div>
+<script src="vendor/babylon.min.js"></script><script>
+(()=>{'use strict';
+const $=id=>document.getElementById(id),canvas=$('c');
+if(!window.BABYLON){$('card').innerHTML='<h2>Babylon.js unavailable</h2><p>Open the game from Experiment, which bundles the Babylon.js runtime.</p>';return;}
+const B=BABYLON,engine=new B.Engine(canvas,true),scene=new B.Scene(engine);
+scene.clearColor=new B.Color4(.018,.026,.066,1);
+const vec=(x,y,z)=>new B.Vector3(x,y,z),color=s=>B.Color3.FromHexString(s),mats={};
+function material(s,lit=false){const key=s+lit;if(mats[key])return mats[key];const m=new B.StandardMaterial(key,scene);m.diffuseColor=color(s);m.specularColor=color('#21334d');if(lit)m.emissiveColor=color(s).scale(.65);return mats[key]=m;}
+function block(name,w,h,d,x,y,z,c,glow=false,parent=null){let mesh=B.MeshBuilder.CreateBox(name,{width:w,height:h,depth:d},scene);mesh.position.set(x,y,z);mesh.material=material(c,glow);if(parent)mesh.parent=parent;return mesh;}
+const hemi=new B.HemisphericLight('ambient',vec(0,1,0),scene);hemi.intensity=.8;const lamp=new B.PointLight('arena',vec(-8,25,-6),scene);lamp.intensity=1.8;lamp.range=100;
+block('platform',44,2,44,0,-2,0,'#0c1630');
+for(const sign of [-1,1]){block('wall',.5,3,43,21.25*sign,1,0,'#243d5d');block('edge',.3,.2,43,21.2*sign,2.4,0,'#42efcf',true);block('wall',43,3,.5,0,1,21.25*sign,'#243d5d');block('edge',43,.2,.3,0,2.4,21.2*sign,'#42efcf',true);}
+const tiles=[];for(let x=0;x<5;x++)for(let z=0;z<5;z++){const mesh=block('tile '+(x-2)+' '+(z-2),7.9,1,7.9,(x-2)*8,-.5,(z-2)*8,(x+z)%2?'#354269':'#2d395b');tiles.push({mesh,x:(x-2)*8,z:(z-2)*8,i:x,j:z,n:5*x+z});}
+for(let i=0;i<16;i++){let a=i*2*Math.PI/16;block('neon pillar',.4,2+i%4,.4,34*Math.cos(a),1.5,34*Math.sin(a),i%3===0?'#eb4584':'#27d0cf',true);}
+const textTex=new B.DynamicTexture('titleTexture',{width:1024,height:256},scene),tc=textTex.getContext();tc.fillStyle='#0b1127';tc.fillRect(0,0,1024,256);tc.textAlign='center';tc.fillStyle='#fb7996';tc.font='bold 104px Arial';tc.fillText('NEON TILE RUSH',512,140);tc.font='bold 33px Arial';tc.fillStyle='#6bffde';tc.fillText('NEON RUSH — SURVIVE!',512,207);textTex.update();const pm=new B.StandardMaterial('titleSign',scene);pm.emissiveTexture=textTex;pm.disableLighting=true;const plane=B.MeshBuilder.CreatePlane('scoreboard',{width:23,height:5.5},scene);plane.material=pm;plane.position=vec(0,9,21.5);plane.rotation.y=Math.PI;
+const faceTex=new B.DynamicTexture('13texture',{width:256,height:256},scene),fc=faceTex.getContext();fc.fillStyle='#e32652';fc.fillRect(0,0,256,256);fc.fillStyle='#fff';fc.font='bold 170px Arial';fc.textAlign='center';fc.fillText('13',128,184);faceTex.update();const faceMat=new B.StandardMaterial('thirteenFace',scene);faceMat.diffuseTexture=faceTex;faceMat.emissiveColor=color('#901831');const pedestal=block('13 pedestal',3.2,1.1,3.2,0,.55,-7,'#29334d');const thirteen=B.MeshBuilder.CreateCylinder('PRESS 13',{diameter:2.8,height:.65,tessellation:48},scene);thirteen.position.set(0,1.42,-7);thirteen.material=faceMat;const label13=B.MeshBuilder.CreateGround('13 label',{width:2.15,height:2.15},scene);label13.position.set(0,1.76,-7);label13.material=faceMat;const beacon=new B.PointLight('red button beacon',vec(0,3,-7),scene);beacon.diffuse=color('#ff315d');beacon.intensity=1.8;beacon.range=10;scene.onPointerObservable.add(info=>{if(info.type===B.PointerEventTypes.POINTERPICK&&(info.pickInfo?.pickedMesh===thirteen||info.pickInfo?.pickedMesh===label13||info.pickInfo?.pickedMesh===pedestal))risk();});
+const actor=new B.TransformNode('player',scene);
+block('torso',1.4,1.9,.85,0,2.5,0,'#61e9e6',true,actor);
+const head=B.MeshBuilder.CreateSphere('head',{diameter:1.13,segments:12},scene);head.parent=actor;head.position.set(0,3.75,0);head.material=material('#ffdba8');
+block('visor',.8,.18,.16,0,3.8,-.54,'#1e3351',false,actor);
+const legs=[];for(const sign of [-1,1]){legs.push(block('leg',.5,1.7,.6,.4*sign,.92,0,'#43528d',false,actor));legs.push(block('arm',.47,1.6,.55,1.02*sign,2.35,0,'#a5a8ff',false,actor));}
+const cam=new B.FreeCamera('camera',vec(0,32,-53),scene);cam.fov=.87;cam.minZ=.1;scene.activeCamera=cam;
+let yaw=0,pitch=.58,zoom=56,drag=null,bob=0,last=performance.now();
+canvas.addEventListener('pointerdown',e=>{drag={id:e.pointerId,x:e.clientX,y:e.clientY};try{canvas.setPointerCapture(e.pointerId);}catch{}});
+canvas.addEventListener('pointermove',e=>{if(!drag||e.pointerId!==drag.id)return;yaw+=(e.clientX-drag.x)*.006;pitch=Math.max(.25,Math.min(1.15,pitch+(e.clientY-drag.y)*.004));drag.x=e.clientX;drag.y=e.clientY;});
+canvas.addEventListener('pointerup',()=>drag=null);canvas.addEventListener('pointercancel',()=>drag=null);canvas.addEventListener('wheel',e=>{e.preventDefault();zoom=Math.max(28,Math.min(76,zoom+e.deltaY*.03));},{passive:false});
+const keys=new Set();
+window.addEventListener('keydown',e=>{if(/^(Key[WASD]|Arrow(Up|Down|Left|Right)|Space|Shift(Left|Right))$/.test(e.code)){keys.add(e.code);e.preventDefault();}if((e.code==='Digit1'||e.code==='KeyE')&&!e.repeat)risk();if(e.code==='KeyG'&&!e.repeat)shield();if(e.code==='KeyH'&&!e.repeat)heal();});
+window.addEventListener('keyup',e=>keys.delete(e.code));window.addEventListener('blur',()=>keys.clear());
+for(const control of document.querySelectorAll('[data-key]')){const k=control.dataset.key;control.addEventListener('pointerdown',e=>{e.preventDefault();control.setPointerCapture(e.pointerId);keys.add(k)});for(const end of ['pointerup','pointercancel','lostpointercapture'])control.addEventListener(end,()=>keys.delete(k));}
+let best=0;try{best=Number(localStorage.getItem('dontpress13.best'))||0;}catch{}
+let g={floor:1,points:0,streak:0,best,hp:100,hard:false,shield:false,spent:false,healed:false,alive:true,clean:true,tier:0,phase:'idle',timer:0,step:0,plan:[],kind:'volt',x:0,z:0,y:0,vy:0,hit:false};
+const pool=['islands','mirror','lasers','freeze','tide','skyfall','memory','rings'];let shuffled=[];
+const pick=n=>Math.floor(Math.random()*n),pace=t=>t*(1-.045*g.tier);
+function message(v){$('note').textContent=v;}
+function paint(safe=null,bad=null,gold=null,dark=false){for(const t of tiles){const s=safe?.has(t.n),b=bad?.has(t.n),a=gold?.has(t.n);t.mesh.material=material(s?'#43efc0':b?'#f8335c':a?'#ffbb49':dark?'#172038':(t.i+t.j)%2?'#354269':'#2d395b',!!s||!!a);}}
+function unique(n){const a=Array.from({length:25},(_,i)=>i);for(let i=24;i>0;i--){let j=pick(i+1);[a[i],a[j]]=[a[j],a[i]];}return new Set(a.slice(0,n));}
+function setHalf(axis,sign,hard){return new Set(tiles.filter(t=>(axis==='x'?t.x:t.z)*sign>(hard?8:0)).map(t=>t.n));}
+function entry(type,t,desc,extra={}){return {type,t,desc,...extra};}
+function stages(kind){
+  const h=g.hard,p=[];
+  if(kind==='overdrive')return [...stages('memory').slice(0,6),...stages('rings').slice(0,6),...stages('lasers').slice(0,6)];
+  let n=kind==='volt'?(h?7:6):kind==='islands'?(h?6:5):kind==='mirror'?(h?7:5):kind==='lasers'?(h?6:4):kind==='freeze'?(h?6:4):kind==='tide'?(h?6:4):kind==='skyfall'?(h?6:4):kind==='memory'?(h?6:5):kind==='rings'?(h?6:4):5;
+  for(let i=0;i<n;i++){
+    if(kind==='volt'){let pattern=1+pick(7);let safe=new Set(tiles.filter(t=>{const x=t.i-2,z=t.j-2;return pattern===1&&x<0||pattern===2&&x>0||pattern===3&&Math.abs(x)===2||pattern===4&&Math.abs(z)===1||pattern===5&&(x+z)%2===0||pattern===6&&Math.abs(x)===Math.abs(z)&&x!==0||pattern===7&&Math.abs(x)+Math.abs(z)===1}).map(t=>t.n));p.push(entry('safe',pace(h?1.65:2.45),'VOLT — stand on mint tiles!',{safe}));}
+    else if(kind==='islands')p.push(entry('safe',pace(h?1.9:2.5),'POWER CUT — find a safe island!',{safe:unique(h?2:4)}));
+    else if(kind==='mirror')p.push(entry('safe',pace(h?1.5:2.05),'SWITCH SIDES — move to mint!',{safe:setHalf(i%2?'z':'x',i%2?-1:1,h)}));
+    else if(kind==='lasers'){p.push(entry('warn',1,'LASER SWEEP — get ready to jump!',{axis:i%2?'x':'z'}));p.push(entry('laser',pace(h?2:2.6),'Jump the RED laser!',{axis:i%2?'x':'z',dir:i%2?-1:1}));}
+    else if(kind==='tide'){p.push(entry('warn',1,'RIPTIDE — jump the wave!'));p.push(entry('wave',pace(h?1.6:2.1),'Jump the crest!',{axis:'z',dir:i%2?-1:1}));}
+    else if(kind==='skyfall'){const bad=unique(h?18:13);p.push(entry('skyfall',pace(h?1.7:2.2),'FALLING SPIKES — escape the red tiles!',{bad,safe:new Set(tiles.filter(t=>!bad.has(t.n)).map(t=>t.n))}));}
+    else if(kind==='memory'){const safe=unique(h?2:4);p.push(entry('show',pace(h?.8:1.1),'AFTERIMAGE — memorize the green tiles!',{safe}));p.push(entry('safe',pace(h?1.7:2.2),'FIND YOUR TILE — lights out!',{safe,dark:true}));}
+    else if(kind==='freeze'){p.push(entry('move',pace(h?1.4:1.9),'THE WATCHER — move at least '+(h?8:5)+' units!',{threshold:h?8:5}));p.push(entry('freeze',1.8,'FREEZE! Do not move!'));}
+    else if(kind==='rings'){const x=(pick(3)-1)*5,z=(pick(3)-1)*5;p.push(entry('warn',1.2,'SHOCKWAVE CHARGING!',{x,z}));p.push(entry('ring',pace(h?1.65:2.1),'Jump the red expanding ring!',{x,z}));}
+    else if(kind==='gold')p.push(entry('gold',pace(2),'GOLD RUSH — collect 5 points!',{gold:unique(4)}));
+  }
+  return p;
+}
+function chooseKind(){if(g.floor===1||g.floor%4===2)return 'skyfall';if(g.floor%5===0)return 'overdrive';if(g.floor%5===1||g.floor%13===0)return 'volt';if(!shuffled.length)shuffled=[...pool];let kind=shuffled.splice(pick(shuffled.length),1)[0];return g.hard&&pick(8)===0?'gold':kind;}
+function resetFloor(){g.phase='prepare';g.timer=7;g.hp=100;g.hard=false;g.shield=false;g.spent=false;g.healed=false;g.alive=true;g.clean=true;g.hit=false;g.tier=Math.min(3,Math.floor((g.floor-1)/5));g.x=g.z=g.y=g.vy=0;thirteen.material=faceMat;beacon.intensity=1.8;g.plan=[];g.step=0;paint();$('event').textContent='FLOOR '+g.floor+' / GET READY';$('hint').textContent='Click the giant red 13 button in the arena or press E to double points.';message('Choose your risk — 7 seconds until the challenge.');}
+function risk(){if(g.phase==='prepare'&&!g.hard){g.hard=true;thirteen.material=material('#7b203a',true);beacon.intensity=.4;message('HARD MODE! 2× points, 60 HP damage!');}}
+function shield(){if(g.points<15||g.shield||g.spent)return;g.points-=15;g.shield=true;message('Shield equipped — the next hit is blocked!');}
+function heal(){if(g.phase!=='active'||!g.alive||g.hp>=100||g.healed||g.points<10)return;g.points-=10;g.hp=Math.min(100,g.hp+40);g.healed=true;message('Recovered 40 HP!');}
+$('risk').onclick=risk;$('guard').onclick=shield;$('heal').onclick=heal;
+function hit(source){if(!g.alive||g.hit)return;g.hit=true;g.clean=false;if(g.shield){g.shield=false;g.spent=true;message('SHIELD blocked '+source+'!');return;}g.hp=Math.max(0,g.hp-(g.hard?60:40));message(source+'! -'+(g.hard?60:40)+' HP');if(g.hp===0){g.alive=false;g.streak=0;message('KNOCKED OUT — rejoin next floor!');}}
+function overlap(set){if(!set)return false;for(const id of set){const t=tiles[id],dx=Math.max(0,Math.abs(g.x-t.x)-3.95),dz=Math.max(0,Math.abs(g.z-t.z)-3.95);if(dx*dx+dz*dz<=1)return true;}return false;}
+function challenge(){g.kind=chooseKind();g.plan=stages(g.kind);g.phase='preview';g.timer=2;$('event').textContent='NEXT: '+g.kind.toUpperCase();$('hint').textContent=g.hard?'HARD — 60 HP per hit, DOUBLE points':'NORMAL — 40 HP per hit';message(g.kind.toUpperCase()+' incoming!');}
+function beginStep(){if(g.step>=g.plan.length){finishFloor();return;}const s=g.plan[g.step];g.current=s;g.phase='active';g.timer=s.t;g.elapsed=0;g.hit=false;s.origin={x:g.x,z:g.z};s.moved=false;s.prevDist=null;g.elapsed=0;$('event').textContent=g.kind.toUpperCase()+' · '+(g.step+1)+'/'+g.plan.length;$('hint').textContent=s.desc;message(g.alive?s.desc:'Watching until next floor...');
+ if(s.type==='safe'||s.type==='show')paint(s.dark?null:s.safe,null,null,!!s.dark);
+ else if(s.type==='gold')paint(null,null,s.gold);
+ else if(s.type==='skyfall')paint(null,s.bad);
+ else if(s.type==='freeze')paint(null,new Set(tiles.map(t=>t.n)));
+ else paint();
+ if(s.safe||s.gold){let near=Infinity;for(const id of s.safe||s.gold){let t=tiles[id];near=Math.min(near,Math.hypot(Math.max(0,Math.abs(g.x-t.x)-3.4),Math.max(0,Math.abs(g.z-t.z)-3.4)));}g.timer=Math.max(g.timer,Math.min(4,near/13+.7));s.t=g.timer;}
+}
+function endStep(){const s=g.current;if(g.alive){if((s.type==='safe'||s.type==='skyfall')&&!overlap(s.safe))hit('Unsafe tile');else if(s.type==='gold'&&overlap(s.gold)){g.points+=5;message('Collected GOLD +5!');}else if(s.type==='move'&&!s.moved)hit('Watcher');else if(s.type==='freeze'&&s.moved)hit('Moved during FREEZE');}g.step++;beginStep();}
+function finishFloor(){g.phase='complete';g.timer=2.8;paint();$('event').textContent='FLOOR '+g.floor+' COMPLETE';$('hint').textContent='Get ready for the next challenge.';if(g.alive){let reward=(g.hard?20:10)*(g.kind==='overdrive'?2:1),bonus=g.clean&&g.kind!=='gold'?5:0;g.points+=reward+bonus;g.streak++;g.best=Math.max(g.best,g.streak);try{localStorage.setItem('dontpress13.best',String(g.best));}catch{}message('SURVIVED! +'+reward+(bonus?' · Flawless +5':'')+' points!');}else message('Knocked out this floor. You can play the next!');}
+function restart(){g.floor=1;g.points=0;g.streak=0;g.best=best;shuffled=[];resetFloor();} $('restart').onclick=restart;
+const beam=block('moving laser',40,.8,1,0,.8,0,'#fd3569',true);beam.setEnabled(false);
+const ring=[];for(let i=0;i<40;i++){const q=block('ring',.7,.5,1,0,.8,0,'#fa3f69',true);q.setEnabled(false);ring.push(q);}
+const fall=[];for(let i=0;i<18;i++){const q=new B.TransformNode('falling spike cluster '+i,scene);for(const x of [-2.2,0,2.2])for(const z of [-2.2,0,2.2]){const spike=B.MeshBuilder.CreateCylinder('steel spike',{diameterTop:1.65,diameterBottom:0,height:5,tessellation:4},scene);spike.parent=q;spike.position.set(x,0,z);spike.material=material('#ffcf83',true);}q.setEnabled(false);fall.push(q);}
+function renderHazards(){
+ beam.setEnabled(false);for(const q of ring)q.setEnabled(false);for(const q of fall)q.setEnabled(false);
+ if(g.phase!=='active')return;const s=g.current,f=Math.min(1,g.elapsed/s.t);
+ if(s.type==='laser'||s.type==='wave'||s.type==='warn'&&s.axis){
+ const along=s.axis||'z',warning=s.type==='warn';beam.setEnabled(true);beam.material=material(warning?'#ffb954':s.type==='wave'?'#299bdb':'#ff355d',true);beam.scaling.set(along==='x'?.03:1,s.type==='wave'?1.7:.9,along==='z'?(s.type==='wave'?2.4:1):.03);beam.position.set(along==='x'?(warning?-20:(s.dir||1)*(40*f-20)):0,.9,along==='z'?(warning?-20:(s.dir||1)*(40*f-20)):0);
+ if(g.alive&&!g.hit&&!warning){const distance=(along==='x'?g.x-beam.position.x:g.z-beam.position.z),crossed=s.prevDist!==null&&distance*s.prevDist<0;s.prevDist=distance;if((Math.abs(distance)<(s.type==='wave'?2:1.3)||crossed)&&g.y<(s.type==='wave'?3.3:1.5))hit(s.type==='wave'?'Riptide':'Laser');}
+ }
+ if(s.type==='ring'){const radius=1+35*f;for(let i=0;i<ring.length;i++){const a=i*2*Math.PI/ring.length,x=s.x+radius*Math.cos(a),z=s.z+radius*Math.sin(a),q=ring[i];if(Math.abs(x)>20||Math.abs(z)>20)continue;q.setEnabled(true);q.position.set(x,.77,z);q.rotation.y=-a;q.scaling.z=Math.max(.4,radius*.12);}const d=Math.hypot(g.x-s.x,g.z-s.z)-radius,cross=s.prevDist!==null&&d*s.prevDist<0;s.prevDist=d;if(g.alive&&!g.hit&&(Math.abs(d)<1.25||cross)&&g.y<3.2)hit('Shockwave');}
+ if(s.type==='skyfall'){let i=0;for(const id of s.bad){const t=tiles[id],q=fall[i++];q.setEnabled(true);q.position.set(t.x,18-15.3*Math.pow(f,1.6),t.z);if(f>.83&&g.alive&&!g.hit&&Math.abs(g.x-t.x)<4&&Math.abs(g.z-t.z)<4)hit('Falling spikes');}}
+}
+function update(now){const dt=Math.min(.05,Math.max(0,(now-last)/1000));last=now;
+if(g.phase!=='idle'){
+ let fw=Number(keys.has('KeyW')||keys.has('ArrowUp'))-Number(keys.has('KeyS')||keys.has('ArrowDown')),side=Number(keys.has('KeyD')||keys.has('ArrowRight'))-Number(keys.has('KeyA')||keys.has('ArrowLeft')),length=Math.hypot(fw,side),speed=keys.has('ShiftLeft')||keys.has('ShiftRight')?18:13;
+ if(length){fw/=length;side/=length;const dx=side*Math.cos(yaw)+fw*Math.sin(yaw),dz=fw*Math.cos(yaw)-side*Math.sin(yaw);g.x=Math.max(-19.5,Math.min(19.5,g.x+dx*speed*dt));g.z=Math.max(-19.5,Math.min(19.5,g.z+dz*speed*dt));actor.rotation.y=Math.atan2(-dx,-dz);bob+=speed*dt;}
+ if(keys.has('Space')&&g.y<.02&&g.phase!=='complete'){g.y=.04;g.vy=13.7;}g.vy-=27*dt;g.y=Math.max(0,g.y+g.vy*dt);if(g.y===0)g.vy=0;actor.position.set(g.x,g.y,g.z);for(let i=0;i<legs.length;i++)legs[i].rotation.x=length?.5*Math.sin(bob*1.3)*(i%2?1:-1)*(i<2?1:-1):0;
+ if(g.phase==='active'){const s=g.current;if(s.type==='move'&&Math.hypot(g.x-s.origin.x,g.z-s.origin.z)>=s.threshold)s.moved=true;if(s.type==='freeze'&&Math.hypot(g.x-s.origin.x,g.z-s.origin.z)>1)s.moved=true;g.elapsed+=dt;}
+ g.timer-=dt;
+ if(g.phase==='prepare'&&g.timer<=0)challenge();else if(g.phase==='preview'&&g.timer<=0){g.step=0;beginStep();}else if(g.phase==='active'&&g.timer<=0)endStep();else if(g.phase==='complete'&&g.timer<=0){g.floor++;resetFloor();}
+ }
+ renderHazards();const target=vec(g.x,1.9+g.y*.3,g.z),dest=vec(g.x+zoom*Math.cos(pitch)*Math.sin(yaw),3+zoom*Math.sin(pitch),g.z-zoom*Math.cos(pitch)*Math.cos(yaw));cam.position=B.Vector3.Lerp(cam.position,dest,Math.min(1,dt*6));cam.setTarget(target);
+ $('floor').textContent=g.floor;$('pace').textContent=g.tier+1;$('points').textContent=g.points;$('streak').textContent=g.streak;$('best').textContent=g.best;$('health').textContent=Math.ceil(g.hp);$('hpfill').style.width=g.hp+'%';$('hpfill').style.background=g.hp>50?'#45efbe':'#ffbc4e';$('mode').textContent=g.hard?'HARD 2×':'NORMAL';$('mode').style.color=g.hard?'#ff638b':'#75efcb';$('shield').textContent=g.shield?'YES':'NO';$('clock').textContent=g.phase==='idle'?'READY':Math.max(0,g.timer).toFixed(1)+' s';$('risk').disabled=g.phase!=='prepare'||g.hard;$('guard').disabled=g.points<15||g.shield||g.spent;$('heal').disabled=g.phase!=='active'||g.points<10||g.hp===100||g.healed||!g.alive;scene.render();
+}
+$('play').onclick=()=>{$('intro').classList.add('hidden');restart();canvas.focus();};
+engine.runRenderLoop(()=>update(performance.now()));window.addEventListener('resize',()=>engine.resize());
+})();
+</script></body></html>
