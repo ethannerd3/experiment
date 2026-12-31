@@ -119,15 +119,20 @@ Press M again to follow. The simulation continues while you move the camera.
 
 Across from the main ER in each generated city, look for the cyan Arcade sign.
 Use **Start at Arcade** to spawn at the door, or **Find Arcade** for a bearing
-and distance. Press E outside to enter the 40 x 30 m hall, which has 17 cabinets. Inside, W/S walks, A/D turns, Z/X sidesteps, dragging looks
+and distance. Press E outside to enter the 40 x 30 m hall, which has 18 cabinets. Inside, W/S walks, A/D turns, Z/X sidesteps, dragging looks
 around and the wheel zooms. Walk up to a machine and press E, click the cabinet
 or press its number. Choose Start game or press Space.
 
 Games include Night Shift, Sky Thread, Pulse Grid, Orbit Haul, Prism Break, FlipIt,
 Endless Downhill, Neon Breakout, Purple Circles, Metric Tower Defense, New Sky,
-Holdout, Blocky Snake, Neon Pong, Memory Match, Whack-a-Block and Block Stack
+Holdout, Blocky Snake, Neon Pong, Memory Match, Whack-a-Block, Block Stack and Paint Crew Swirl
 (the standalone pages `snake.html`, `pong.html`, `memory.html`, `whack.html` and
 `stack.html` can also be opened directly).
+
+[Paint Crew Swirl](paint-crew.html) is cabinet 18 on the back wall, immediately
+left of New Sky. Pick a pet, add paint and drag the paw brush through each spot.
+Keep brushing until the colors blend, then press **Done** to check your match.
+Use **Back to Arcade** to return to the hall.
 
 High scores save in this browser when storage is available. Esc closes a game.
 Walk out the marked exit, press Esc in the hall or use **Exit to city** to return.

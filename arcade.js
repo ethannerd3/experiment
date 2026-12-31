@@ -16,7 +16,8 @@ const cabinets=[
   ['NEON PONG','#22d3ee','W / S, arrows or mouse · first to 7 beats the CPU'],
   ['MEMORY MATCH','#c084fc','Click two cards to find all eight pairs'],
   ['WHACK-A-BLOCK','#fb923c','Click the orange blocks, never the red ones · 30 seconds'],
-  ['BLOCK STACK','#facc15','Click or press Space to drop · keep the tower balanced']
+  ['BLOCK STACK','#facc15','Click or press Space to drop · keep the tower balanced'],
+  ['PAINT CREW SWIRL','#ffb733','Pick colors and drag the paw brush through every drop to blend.']
 ];
 
 function cabinetSession(id){
@@ -33,7 +34,8 @@ function cabinetSession(id){
     13:{src:'pong.html',title:'Neon Pong'},
     14:{src:'memory.html',title:'Memory Match'},
     15:{src:'whack.html',title:'Whack-a-Block'},
-    16:{src:'stack.html',title:'Block Stack'}
+    16:{src:'stack.html',title:'Block Stack'},
+    17:{src:'paint-crew.html',title:'Paint Crew Swirl'}
   };
   if(externalGames[id]){
     const panel=document.getElementById('cabinet'),screen=document.getElementById('gameScreen'),external=document.getElementById('externalCabinet'),again=document.getElementById('cabStart');
@@ -41,7 +43,7 @@ function cabinetSession(id){
     document.getElementById('cabName').textContent=name;
     document.getElementById('cabHelp').textContent=help;
     screen.style.display='none';again.style.display='none';external.style.display='block';
-    external.style.height=id===10?'min(78vh,620px)':'min(68vh,520px)';
+    external.style.height=id===17?'min(78vh,720px)':id===10?'min(78vh,620px)':'min(68vh,520px)';
     external.title=externalGames[id].title;
     external.src=externalGames[id].src;
     const fallback=document.getElementById('externalFallback');
