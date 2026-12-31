@@ -17,6 +17,7 @@ const cabinets=[
   ['MEMORY MATCH','#c084fc','Click two cards to find all eight pairs'],
   ['WHACK-A-BLOCK','#fb923c','Click the orange blocks, never the red ones · 30 seconds'],
   ['BLOCK STACK','#facc15','Click or press Space to drop · keep the tower balanced'],
+  ["DON'T PRESS 13",'#ff517c','Babylon.js 3D survival · WASD move · Space jump · press 13 for 2× points'],
   ['PAINT CREW SWIRL','#ffb733','Pick colors and drag the paw brush through every drop to blend.']
 ];
 
@@ -35,6 +36,7 @@ function cabinetSession(id){
     14:{src:'memory.html',title:'Memory Match'},
     15:{src:'whack.html',title:'Whack-a-Block'},
     16:{src:'stack.html',title:'Block Stack'},
+    17:{src:'dontpress13.html',title:"Don't Press 13 — Neon Rush"},
     17:{src:'paint-crew.html',title:'Paint Crew Swirl'}
   };
   if(externalGames[id]){
